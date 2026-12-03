@@ -29,3 +29,13 @@ def verify(token):
 		frappe.log_error("Cloudflare Turnstile'ga ulanib bo'lmadi", "Marketplace SMS")
 		return False
 	return bool(data.get("success"))
+
+
+def check_secret(secret):
+	"""Secret Key to'g'rimi. Soxta token bilan so'raladi: kalit to'g'ri bo'lsa Cloudflare faqat tokenni rad etadi,
+	noto'g'ri bo'lsa «invalid-input-secret» deydi. Ulanib bo'lmasa None — tekshirib bo'lmadi."""
+	try:
+		data = requests.post(VERIFY_URL, data={"secret": secret, "response": "kalit-tekshiruvi"}, timeout=8).json()
+	except Exception:
+		return None
+	return not {"invalid-input-secret", "missing-input-secret"} & set(data.get("error-codes") or [])

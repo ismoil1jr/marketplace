@@ -51,6 +51,20 @@ def send(phone, text):
 	return data.get("smsLogId")
 
 
+def check_key(key):
+	"""SMSFLY shu kalitni qabul qiladimi (POST /check-key, SMS ketmaydi). Ulanib bo'lmasa None — tekshirib bo'lmadi."""
+	try:
+		data = requests.post(
+			f"{base_url()}/check-key",
+			headers={"X-API-Key": key, "Accept": "application/json"},
+			json={"key": key},
+			timeout=10,
+		).json()
+	except Exception:
+		return None
+	return bool(data.get("success")) and data.get("resultCode") == 0
+
+
 def callback_secret():
 	return frappe.db.get_single_value("Marketplace Settings", "sms_callback_secret")
 
