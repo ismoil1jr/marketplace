@@ -442,8 +442,12 @@ CUSTOM_FIELDS = {
 			"search_index": 1,
 			"read_only": 1,
 			"insert_after": "customer_name",
-			"description": "+998XXXXXXXXX. Mijoz shu raqam bilan Telegram kodi orqali kiradi",
+			"description": "+998XXXXXXXXX. Mijoz saytga shu raqam bilan kiradi (SMS kod yoki Telegram)",
 		},
+		# Saytdagi «Profil → Shaxsiy ma'lumotlar»: mijoz o'zi yozadi. Jinsi — ERPNext'ning o'z «gender» maydonida
+		{"fieldname": "mp_first_name", "label": "Ism (saytda)", "fieldtype": "Data", "insert_after": "mp_phone"},
+		{"fieldname": "mp_last_name", "label": "Familiya (saytda)", "fieldtype": "Data", "insert_after": "mp_first_name"},
+		{"fieldname": "mp_birth_date", "label": "Tug'ilgan kun", "fieldtype": "Date", "insert_after": "mp_last_name"},
 	],
 }
 

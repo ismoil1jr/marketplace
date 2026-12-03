@@ -17,7 +17,7 @@
 	{% if not order %}
 	<section class="sf-box" data-auth-page>
 		<h2>Kirish</h2>
-		{{ auth_form("Bu buyurtmani ko‘rish uchun telefon raqamingizni tasdiqlang.") }}
+		{{ auth_form(sms_auth, base, head=False) }}
 	</section>
 	{% elif show_receipt or order.state == "cancelled" %}
 	{% if show_receipt %}

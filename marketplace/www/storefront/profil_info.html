@@ -1,0 +1,66 @@
+{% extends "marketplace/templates/storefront/base.html" %}
+{% from "marketplace/templates/storefront/macros.html" import shop_top, profile_side, phone_flow %}
+
+{% block title %}{% autoescape true %}Shaxsiy ma’lumotlar — {{ shop.shop_name }}{% endautoescape %}{% endblock %}
+{% block body_class %}page-profil-info pf-page layout-{{ shop.layout }}{% endblock %}
+
+{% block content %}{% autoescape true %}
+{{ shop_top(shop, base, customer, on_catalog=False) }}
+<main class="pf">
+	<a class="pf-back pf-mob" href="{{ base }}/profil"><svg aria-hidden="true"><use href="#i-back"/></svg>Profil</a>
+	<div class="pf-grid">
+		{{ profile_side(base, me, initials, "info", active_count, desk_only=True) }}
+		<section class="pf-content">
+			<h1 class="pf-title">Shaxsiy ma’lumotlar</h1>
+
+			{# storefront.js initProfile: o'zgartirilsa «Saqlash» yonida «Bekor qilish» chiqadi, saqlangach yo'qoladi #}
+			<form class="pf-card pf-form" data-profile-form novalidate>
+				<div class="pf-fields pf-fields--2">
+					<label class="pf-field"><span>Ism</span><input type="text" name="first_name" value="{{ me.first_name }}" autocomplete="given-name" maxlength="40" placeholder="Ismingiz"></label>
+					<label class="pf-field"><span>Familiya</span><input type="text" name="last_name" value="{{ me.last_name }}" autocomplete="family-name" maxlength="40" placeholder="Familiyangiz"></label>
+				</div>
+
+				<div class="pf-field">
+					<span id="pf-phone-label">Telefon raqami</span>
+					<div class="pf-phone-row" role="group" aria-labelledby="pf-phone-label">
+						<svg class="gl-flag" aria-hidden="true"><use href="#i-flag-uz"/></svg>
+						<b data-phone-pretty>{{ me.phone_pretty }}</b>
+						<button type="button" class="gl-pill" data-change-phone>O‘zgartirish</button>
+					</div>
+				</div>
+
+				<div class="pf-fields pf-fields--2">
+					<label class="pf-field"><span>Tug‘ilgan kun</span><input type="date" name="birth_date" value="{{ me.birth_date }}" min="1900-01-01" max="{{ today }}"></label>
+					<div class="pf-field">
+						<span id="pf-gender">Jins</span>
+						<div class="pf-chips" role="radiogroup" aria-labelledby="pf-gender">
+							<label><input type="radio" name="gender" value="Erkak"{% if me.gender == "Erkak" %} checked{% endif %}><span>Erkak</span></label>
+							<label><input type="radio" name="gender" value="Ayol"{% if me.gender == "Ayol" %} checked{% endif %}><span>Ayol</span></label>
+						</div>
+					</div>
+				</div>
+				<p class="gl-err" data-err role="alert" aria-live="assertive"></p>
+
+				<div class="gl-savebar" data-savebar>
+					<button type="button" class="gl-btn gl-btn--ghost" data-cancel hidden>Bekor qilish</button>
+					<button type="submit" class="gl-btn" data-save disabled>Saqlash</button>
+				</div>
+			</form>
+		</section>
+	</div>
+</main>
+
+{# Raqamni o'zgartirish: yangi raqam → «robot emasman» → yangi raqamga SMS kod. Buyurtmalar shu akkauntda qoladi #}
+<div class="gl-sheet" data-sheet hidden>
+	<div class="gl-sheet__scrim" data-sheet-close></div>
+	<section class="gl-sheet__panel" role="dialog" aria-modal="true" aria-labelledby="gl-sheet-title">
+		<span class="gl-sheet__grab" aria-hidden="true"></span>
+		<header class="gl-sheet__head">
+			<h2 id="gl-sheet-title">Yangi raqam</h2>
+			<button type="button" class="gl-close" data-sheet-close aria-label="Yopish"><svg><use href="#i-x"/></svg></button>
+		</header>
+		<p class="gl-lead">Yangi raqamga SMS kod yuboramiz. Ism, buyurtmalar va boshqa ma’lumotlaringiz shu akkauntda qoladi.</p>
+		{{ phone_flow("phone", sms_auth.site_key, base) }}
+	</section>
+</div>
+{% endautoescape %}{% endblock %}

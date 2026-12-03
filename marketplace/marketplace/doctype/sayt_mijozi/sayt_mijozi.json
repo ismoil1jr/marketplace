@@ -1,13 +1,11 @@
 {
  "actions": [],
- "autoname": "format:TG-{#####}",
+ "autoname": "format:MJ-{#####}",
  "creation": "2026-10-27 18:00:00.000000",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
-  "photo",
   "full_name",
-  "username",
   "phone",
   "customer",
   "doimiy_mijoz",
@@ -18,17 +16,12 @@
   "device",
   "shop",
   "sb_telegram",
+  "photo",
+  "username",
   "telegram_id",
   "photo_id"
  ],
  "fields": [
-  {
-   "fieldname": "photo",
-   "fieldtype": "Attach Image",
-   "label": "Profil rasmi",
-   "hidden": 1,
-   "read_only": 1
-  },
   {
    "fieldname": "full_name",
    "fieldtype": "Data",
@@ -38,21 +31,14 @@
    "read_only": 1
   },
   {
-   "fieldname": "username",
-   "fieldtype": "Data",
-   "label": "Username",
-   "in_list_view": 1,
-   "read_only": 1,
-   "description": "Telegram'dagi @username (bo'lmasligi ham mumkin)"
-  },
-  {
    "fieldname": "phone",
    "fieldtype": "Data",
    "label": "Telefon",
    "options": "Phone",
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "read_only": 1
+   "read_only": 1,
+   "description": "SMS kod bilan tasdiqlangan raqam"
   },
   {
    "fieldname": "customer",
@@ -89,7 +75,8 @@
    "fieldname": "login_count",
    "fieldtype": "Int",
    "label": "Necha marta kirgan",
-   "read_only": 1
+   "read_only": 1,
+   "in_list_view": 1
   },
   {
    "fieldname": "device",
@@ -109,8 +96,23 @@
   {
    "fieldname": "sb_telegram",
    "fieldtype": "Section Break",
-   "label": "Telegram",
-   "collapsible": 1
+   "label": "Telegram (eski kirish usuli)",
+   "collapsible": 1,
+   "depends_on": "eval:doc.telegram_id || doc.username"
+  },
+  {
+   "fieldname": "photo",
+   "fieldtype": "Attach Image",
+   "label": "Profil rasmi",
+   "hidden": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "username",
+   "fieldtype": "Data",
+   "label": "Telegram username",
+   "read_only": 1,
+   "description": "Telegram'dagi @username (bo'lmasligi ham mumkin)"
   },
   {
    "fieldname": "telegram_id",
@@ -118,7 +120,7 @@
    "label": "Telegram ID",
    "read_only": 1,
    "search_index": 1,
-   "description": "Telegram'i bog'lanmagan (eski usulda kod bilan kirgan) mijozda bo'sh"
+   "description": "Saytga avval Telegram orqali kirganlarda qolgan. Endi kirish faqat SMS kod bilan."
   },
   {
    "fieldname": "photo_id",
@@ -132,10 +134,10 @@
  "image_field": "photo",
  "in_create": 1,
  "links": [],
- "modified": "2026-10-27 20:00:00.000000",
+ "modified": "2026-12-01 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Marketplace",
- "name": "Telegram Mijoz",
+ "name": "Sayt Mijozi",
  "naming_rule": "Expression",
  "owner": "Administrator",
  "permissions": [
@@ -168,7 +170,7 @@
   }
  ],
  "row_format": "Dynamic",
- "search_fields": "username,phone",
+ "search_fields": "phone,full_name",
  "show_title_field_in_link": 1,
  "sort_field": "last_login",
  "sort_order": "DESC",

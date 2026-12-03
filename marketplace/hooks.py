@@ -135,6 +135,9 @@ website_route_rules = [
 	{"from_route": "/s/<shop>/savat", "to_route": "storefront/cart"},
 	{"from_route": "/s/<shop>/buyurtma/<order>", "to_route": "storefront/order"},
 	{"from_route": "/s/<shop>/buyurtmalarim", "to_route": "storefront/orders"},
+	# Profil (Uzum kabi): kirish, shaxsiy ma'lumotlar, buyurtmalar, chiqish
+	{"from_route": "/s/<shop>/profil", "to_route": "storefront/profil"},
+	{"from_route": "/s/<shop>/profil/malumotlar", "to_route": "storefront/profil_info"},
 	# Meta (Instagram) lead-formasi uchun majburiy havola — har bir do'konning o'zi
 	{"from_route": "/s/<shop>/maxfiylik", "to_route": "storefront/privacy"},
 ]
@@ -192,7 +195,7 @@ website_route_rules = [
 permission_query_conditions = {
 	"Item": "marketplace.permissions.item_query",
 	"Kontragent": "marketplace.permissions.kontragent_query",
-	"Telegram Mijoz": "marketplace.permissions.telegram_mijoz_query",
+	"Sayt Mijozi": "marketplace.permissions.sayt_mijozi_query",
 	"Shop": "marketplace.permissions.shop_list_query",
 	"Doimiy Mijoz": "marketplace.permissions.doimiy_mijoz_query",
 	"Olcham": "marketplace.permissions.olcham_query",
@@ -220,7 +223,7 @@ has_permission = {
 	"Delivery Note": "marketplace.permissions.shop_doc_has_permission",
 	"Kontragent": "marketplace.permissions.shop_doc_has_permission",
 	"Doimiy Mijoz": "marketplace.permissions.shop_doc_has_permission",
-	"Telegram Mijoz": "marketplace.permissions.shop_doc_has_permission",
+	"Sayt Mijozi": "marketplace.permissions.shop_doc_has_permission",
 	"Olcham": "marketplace.permissions.shop_doc_has_permission",
 	"Telefon Qongiroq": "marketplace.permissions.telefon_qongiroq_has_permission",
 	"Menejer Xulosasi": "marketplace.permissions.shop_doc_has_permission",

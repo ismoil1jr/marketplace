@@ -8,7 +8,7 @@ import json
 import frappe
 from frappe.rate_limiter import rate_limit
 
-from marketplace import customers, orders, otp, storefront, tg_login
+from marketplace import customers, orders, phone_login, storefront, tg_login
 
 
 @frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
@@ -35,26 +35,9 @@ def get_cart(shop, lines, pending=None):
 	}
 
 
-# ---------------- Rasmiylashtirish: Telegram orqali kirish, mijoz, buyurtma ----------------
+# ---------------- Rasmiylashtirish: mijoz, buyurtma ----------------
+# Saytga faqat telefon raqami + SMS kod bilan kiriladi (pastda, phone_login.py). Telegram orqali kirish yo'q.
 # Cookie (mp_sid) SameSite=Lax: boshqa saytdan yashirin POST yuborilganda brauzer uni qo'shmaydi.
-
-
-@frappe.whitelist(allow_guest=True, methods=["POST"])
-@rate_limit(limit=3, seconds=3600)
-def telegram_login(shop, path=""):
-	"""Telegram orqali kirish: bot havolasi (t.me/<bot>?start=l<id>) va faqat shu brauzerdagi secret (tg_login.py).
-
-	Limit: bitta IP'dan soatiga 3 ta yangi kirish so'rovi. Boshlangan kirish brauzerda saqlanadi (storefront.js),
-	shuning uchun tugmani qayta bosish yangi so'rov hisoblanmaydi — limit faqat yangi urinishlarga tegadi.
-	"""
-	return tg_login.start(storefront.get_shop(shop).name, path)
-
-
-@frappe.whitelist(allow_guest=True, methods=["POST"])
-@rate_limit(limit=400, seconds=600)
-def telegram_login_status(login, secret):
-	"""Sayt har 2 soniyada so'raydi: botda raqam yuborilgach — sessiya ochiladi (cookie shu javob bilan ketadi)."""
-	return tg_login.status(login, secret)
 
 
 @frappe.whitelist(allow_guest=True, methods=["GET"])
@@ -63,7 +46,46 @@ def me():
 	c = customers.current_customer()
 	if not c:
 		return None
-	return {"name": c.name, "phone_masked": otp.mask_phone(c.phone)}
+	return phone_login.me(c.customer)  # {name, phone_masked, need_name}
+
+
+# ---------------- Telefon raqami + SMS kod bilan kirish (phone_login.py) ----------------
+# Har bir SMS'dan oldin Cloudflare Turnstile; IP/raqam/kunlik cheklovlar phone_login._check_limits'da.
+# Bu yerdagi rate_limit — qo'shimcha to'siq (Settings'dagi chegaralardan kattaroq).
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=30, seconds=3600)
+def sms_code(shop, phone, captcha, purpose="login", path=""):
+	"""SMS kod yuboradi. purpose: "login" — kirish, "phone" — profilda raqamni o'zgartirish (kirgan mijoz)."""
+	storefront.get_shop(shop)
+	if not phone_login.enabled():
+		if not frappe.cache.get_value("mp_sms_keys_missing_logged"):  # Error Log'ni to'ldirmaslik uchun soatiga bir marta
+			frappe.cache.set_value("mp_sms_keys_missing_logged", 1, expires_in_sec=3600)
+			frappe.log_error("SMSFLY yoki Turnstile kalitlari kiritilmagan (Marketplace Settings)", "Marketplace SMS")
+		frappe.throw(frappe._("Kirish vaqtincha ishlamayapti. Birozdan keyin qayta urinib ko‘ring."), title=frappe._("SMS"))
+	if purpose == "phone":
+		return phone_login.send_code(phone, captcha, phone_login.PHONE_CHANGE, customer=_require_customer().customer)
+	return phone_login.send_code(phone, captcha, phone_login.LOGIN, return_path=path)
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=40, seconds=600)
+def sms_login(shop, phone, code, rid):
+	"""Kod to'g'ri — sessiya ochiladi (cookie shu javob bilan ketadi). need_name — yangi mijoz ismini yozadi."""
+	return phone_login.login(phone, code, rid, shop=storefront.get_shop(shop).name)
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=30, seconds=600)
+def save_profile(first_name, last_name, birth_date=None, gender=None):
+	return phone_login.save_profile(_require_customer().customer, first_name, last_name, birth_date, gender)
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=30, seconds=600)
+def change_phone(phone, code, rid):
+	return phone_login.change_phone(_require_customer().customer, phone, code, rid)
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])

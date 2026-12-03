@@ -1,5 +1,5 @@
-// Telegram orqali kirgan mijoz: profil rasmi katta ko'rinishda va uning shu do'kondagi buyurtmalari
-frappe.ui.form.on("Telegram Mijoz", {
+// Saytga kirgan mijoz: ism, telefon va uning shu do'kondagi buyurtmalari
+frappe.ui.form.on("Sayt Mijozi", {
 	refresh(frm) {
 		frm.disable_save();
 		if (frm.doc.customer) {
@@ -17,7 +17,7 @@ frappe.ui.form.on("Telegram Mijoz", {
 		frm.set_intro(
 			`<div style="display:flex;align-items:center;gap:14px">${photo}<div>
 				<div style="font-size:var(--text-lg);font-weight:600">${esc(frm.doc.full_name || "")}</div>
-				<div class="text-muted">${esc(frm.doc.username || "")}${frm.doc.username && frm.doc.phone ? " · " : ""}${esc(frm.doc.phone || "")}</div>
+				<div class="text-muted">${esc(frm.doc.phone || "")}</div>
 			</div></div>`,
 			"blue"
 		);

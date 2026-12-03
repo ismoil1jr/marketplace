@@ -53,7 +53,7 @@
    "label": "OTP provayderi",
    "options": "Test (konsol)\nTelegram Bot\nTelegram Gateway",
    "default": "Test (konsol)",
-   "description": "Telegram Bot — o'z botimiz (bepul): mijoz botda raqamini bir marta yuboradi, keyin kodlar darhol keladi. Telegram Gateway — pullik, botsiz. Test — kod bench terminaliga yoziladi."
+   "description": "Faqat Telegram bot ichidagi eski kodlar uchun. Saytga kirishga ta'sir qilmaydi: saytga har doim telefon + SMS kod (SMSFLY) bilan kiriladi — kod 4 xonali, qayta yuborish 20 soniya (1 daqiqada 3 ta)."
   },
   {
    "fieldname": "telegram_gateway_token",
@@ -61,6 +61,12 @@
    "label": "Telegram Gateway API token",
    "depends_on": "eval:doc.otp_provider=='Telegram Gateway'",
    "description": "gateway.telegram.org → API token"
+  },
+  {
+   "fieldname": "smsfly_api_key",
+   "fieldtype": "Password",
+   "label": "SMSFLY API kaliti",
+   "description": "SMSFLY kabineti → API-kalitlar. Saytga faqat telefon + SMS kod bilan kiriladi: shu kalit va Turnstile kalitlari bo'lmasa kod yuborilmaydi."
   },
   {
    "fieldname": "cb_otp",
@@ -83,6 +89,67 @@
    "fieldtype": "Int",
    "label": "Qayta yuborish (soniya)",
    "default": "60"
+  },
+  {
+   "fieldname": "sb_sms",
+   "fieldtype": "Section Break",
+   "label": "SMS orqali kirish: matnlar va himoya"
+  },
+  {
+   "fieldname": "sms_text_login",
+   "fieldtype": "Data",
+   "label": "Kirish SMS matni",
+   "default": "magazinlar.uz saytiga kirish kodingiz: {code}. Kodni hech kimga bermang.",
+   "description": "SMSFLY'da tasdiqlangan shablon bilan harfma-harf bir xil bo'lsin. {code} o'rniga kod qo'yiladi."
+  },
+  {
+   "fieldname": "sms_text_phone",
+   "fieldtype": "Data",
+   "label": "Raqamni o'zgartirish SMS matni",
+   "default": "magazinlar.uz yangi raqamni tasdiqlash kodingiz: {code}. Kodni hech kimga bermang.",
+   "description": "Profilda telefon raqamini almashtirganda yangi raqamga boradi. {code} — kod."
+  },
+  {
+   "fieldname": "sms_daily_limit",
+   "fieldtype": "Int",
+   "label": "Kunlik SMS chegarasi (butun sayt)",
+   "default": "300",
+   "description": "Bir kunda shundan ko'p SMS yuborilmaydi — kimdir balansni tugatmoqchi bo'lsa ham."
+  },
+  {
+   "fieldname": "sms_ip_per_hour",
+   "fieldtype": "Int",
+   "label": "Bitta IP'dan soatiga SMS",
+   "default": "10"
+  },
+  {
+   "fieldname": "cb_sms",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "turnstile_site_key",
+   "fieldtype": "Data",
+   "label": "Cloudflare Turnstile — Site Key",
+   "description": "SMS yuborishdan oldin «robot emasman» tekshiruvi. dash.cloudflare.com → Turnstile → magazinlar.uz"
+  },
+  {
+   "fieldname": "turnstile_secret_key",
+   "fieldtype": "Password",
+   "label": "Cloudflare Turnstile — Secret Key"
+  },
+  {
+   "fieldname": "sms_callback_url",
+   "fieldtype": "Data",
+   "label": "SMS holati uchun callback URL",
+   "read_only": 1,
+   "description": "Shu manzilni SMSFLY kabinetida «Статус доставки (callback)» maydoniga qo'ying. Saqlanganda o'zi yoziladi."
+  },
+  {
+   "fieldname": "sms_callback_secret",
+   "fieldtype": "Data",
+   "label": "Callback maxfiy kaliti",
+   "read_only": 1,
+   "hidden": 1
   },
   {
    "fieldname": "sb_session",
@@ -255,7 +322,7 @@
   }
  ],
  "links": [],
- "modified": "2026-11-22 12:00:00.000000",
+ "modified": "2026-11-30 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Marketplace",
  "name": "Marketplace Settings",
@@ -266,13 +333,13 @@
  "states": [],
  "permissions": [
   {
-   "role": "System Manager",
-   "read": 1,
-   "write": 1,
    "create": 1,
    "delete": 1,
+   "export": 1,
+   "read": 1,
    "report": 1,
-   "export": 1
+   "role": "System Manager",
+   "write": 1
   }
  ],
  "issingle": 1

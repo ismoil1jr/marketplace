@@ -1,41 +1,50 @@
 {% extends "marketplace/templates/storefront/base.html" %}
-{% from "marketplace/templates/storefront/macros.html" import auth_form, order_row %}
+{% from "marketplace/templates/storefront/macros.html" import shop_top, login_panel, profile_side, order_row %}
 
 {% block title %}{% autoescape true %}Buyurtmalarim — {{ shop.shop_name }}{% endautoescape %}{% endblock %}
-{% block body_class %}page-orders layout-{{ shop.layout }}{% endblock %}
+{% block body_class %}page-orders pf-page layout-{{ shop.layout }}{% endblock %}
 
 {% block content %}{% autoescape true %}
-<div class="sf-narrow">
-	<header class="sf-pagehead">
-		<a class="sf-round" href="{{ base }}" aria-label="Do‘konga qaytish"><svg><use href="#i-back"/></svg></a>
-		<h1>Buyurtmalarim</h1>
-		{% if customer %}<button type="button" class="sf-link" data-orders-logout>Chiqish</button>{% endif %}
-	</header>
-
+{{ shop_top(shop, base, customer, on_catalog=False) }}
+<main class="pf">
 	{% if not customer %}
-	<section class="sf-box" data-auth-page>
-		<h2>Kirish</h2>
-		{{ auth_form("Buyurtmalaringizni ko‘rish uchun telefon raqamingizni tasdiqlang.") }}
-	</section>
+	{{ login_panel(shop, sms_auth, base) }}
 	{% else %}
-	<p class="sf-muted sf-whoami">{{ customer.name }} · {{ phone_masked }}</p>
+	<a class="pf-back pf-mob" href="{{ base }}/profil"><svg aria-hidden="true"><use href="#i-back"/></svg>Profil</a>
+	<div class="pf-grid">
+		{{ profile_side(base, me, initials, "orders", active_count, desk_only=True) }}
+		<section class="pf-content">
+			<h1 class="pf-title">Buyurtmalarim</h1>
+			{# Uzum kabi: «Barcha buyurtmalar» va «Aktiv». Barchada bekor qilingan va topshirilganlar ham (storefront.js initOrderTabs) #}
+			<div class="pf-tabs" role="tablist" aria-label="Buyurtmalar" data-order-tabs>
+				<button type="button" role="tab" id="tab-all" aria-controls="panel-all" aria-selected="true" data-tab="all">Barcha buyurtmalar<small>{{ all_orders | length }}</small></button>
+				<button type="button" role="tab" id="tab-active" aria-controls="panel-active" aria-selected="false" data-tab="active">Aktiv<small>{{ active | length }}</small></button>
+			</div>
 
-	{% if not active and not done %}
-	<div class="sf-box sf-empty">
-		<p>{{ shop.shop_name }} do‘konida hali buyurtmangiz yo‘q.</p>
-		<a class="sf-btn sf-btn--brand" href="{{ base }}">Xaridni boshlash</a>
+			<section id="panel-all" role="tabpanel" aria-labelledby="tab-all" data-tab-panel="all">
+				{% if all_orders %}
+				<div class="sf-orows">{% for o in all_orders %}{{ order_row(o, base) }}{% endfor %}</div>
+				{% else %}
+				<div class="pf-card pf-empty">
+					<span class="pf-empty__icon" aria-hidden="true"><svg><use href="#i-box"/></svg></span>
+					<p>{{ shop.shop_name }} do‘konida hali buyurtmangiz yo‘q.</p>
+					<a class="gl-btn gl-btn--inline" href="{{ base }}">Xaridni boshlash</a>
+				</div>
+				{% endif %}
+			</section>
+
+			<section id="panel-active" role="tabpanel" aria-labelledby="tab-active" data-tab-panel="active" hidden>
+				{% if active %}
+				<div class="sf-orows">{% for o in active %}{{ order_row(o, base) }}{% endfor %}</div>
+				{% else %}
+				<div class="pf-card pf-empty">
+					<span class="pf-empty__icon" aria-hidden="true"><svg><use href="#i-box"/></svg></span>
+					<p>Hozir aktiv buyurtma yo‘q. Topshirilgan va bekor qilinganlari «Barcha buyurtmalar»da.</p>
+				</div>
+				{% endif %}
+			</section>
+		</section>
 	</div>
 	{% endif %}
-
-	{% if active %}
-	<h2 class="sf-h2">Jarayonda <span class="sf-muted">{{ active | length }}</span></h2>
-	<div class="sf-orows">{% for o in active %}{{ order_row(o, base) }}{% endfor %}</div>
-	{% endif %}
-
-	{% if done %}
-	<h2 class="sf-h2">Yakunlangan <span class="sf-muted">{{ done | length }}</span></h2>
-	<div class="sf-orows">{% for o in done %}{{ order_row(o, base) }}{% endfor %}</div>
-	{% endif %}
-	{% endif %}
-</div>
+</main>
 {% endautoescape %}{% endblock %}

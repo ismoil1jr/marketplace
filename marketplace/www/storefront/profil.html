@@ -1,0 +1,53 @@
+{% extends "marketplace/templates/storefront/base.html" %}
+{% from "marketplace/templates/storefront/macros.html" import shop_top, login_panel, profile_side, order_row %}
+
+{% block title %}{% autoescape true %}{{ "Profil" if customer else "Kirish" }} — {{ shop.shop_name }}{% endautoescape %}{% endblock %}
+{% block body_class %}page-profil pf-page layout-{{ shop.layout }}{% endblock %}
+
+{% block content %}{% autoescape true %}
+{{ shop_top(shop, base, customer, on_catalog=False) }}
+<main class="pf">
+	{% if not customer %}
+	{# Uzum kabi: raqam → «robot emasman» → SMS kod → (yangi mijoz) ism #}
+	{{ login_panel(shop, sms_auth, base) }}
+	{% else %}
+	<h1 class="pf-title pf-mob">Profil</h1>
+	<div class="pf-grid">
+		{{ profile_side(base, me, initials, "", active_count) }}
+
+		{# Noutbukda o'ng tomon: aktiv buyurtmalar va shaxsiy ma'lumotlar qisqacha. Telefonda — faqat menyu #}
+		<section class="pf-content pf-desk">
+			<h1 class="pf-title">Salom{% if me.first_name %}, {{ me.first_name }}{% endif %}!</h1>
+			<div class="pf-card">
+				<header class="pf-card__head">
+					<h2>Aktiv buyurtmalar</h2>
+					<a href="{{ base }}/buyurtmalarim">Barcha buyurtmalar</a>
+				</header>
+				{% if active %}
+				<div class="sf-orows">{% for o in active[:3] %}{{ order_row(o, base) }}{% endfor %}</div>
+				{% else %}
+				<div class="pf-empty">
+					<span class="pf-empty__icon" aria-hidden="true"><svg><use href="#i-box"/></svg></span>
+					<p>Hozir aktiv buyurtma yo‘q.{% if done %} Avvalgilari «Barcha buyurtmalar»da.{% endif %}</p>
+					<a class="gl-btn gl-btn--inline" href="{{ base }}">Xaridni boshlash</a>
+				</div>
+				{% endif %}
+			</div>
+			<div class="pf-card">
+				<header class="pf-card__head">
+					<h2>Shaxsiy ma’lumotlar</h2>
+					<a href="{{ base }}/profil/malumotlar">Tahrirlash</a>
+				</header>
+				<dl class="pf-facts">
+					<div><dt>Ism</dt><dd{% if not me.first_name %} class="is-empty"{% endif %}>{{ me.first_name or "Yozilmagan" }}</dd></div>
+					<div><dt>Familiya</dt><dd{% if not me.last_name %} class="is-empty"{% endif %}>{{ me.last_name or "Yozilmagan" }}</dd></div>
+					<div><dt>Telefon</dt><dd>{{ me.phone_pretty }}</dd></div>
+					<div><dt>Tug‘ilgan kun</dt><dd{% if not birth_pretty %} class="is-empty"{% endif %}>{{ birth_pretty or "Ko‘rsatilmagan" }}</dd></div>
+					<div><dt>Jins</dt><dd{% if not me.gender %} class="is-empty"{% endif %}>{{ me.gender or "Ko‘rsatilmagan" }}</dd></div>
+				</dl>
+			</div>
+		</section>
+	</div>
+	{% endif %}
+</main>
+{% endautoescape %}{% endblock %}

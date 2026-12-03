@@ -58,6 +58,24 @@ window.marketplace_enter_shop = (shop) =>
 		.xcall("marketplace.admin.enter_shop_panel", { shop }, null, { freeze: true })
 		.then((url) => (window.location.href = url));
 
+// Admin do'kon panelida: ro'yxatlar baribir shu do'kon bilan cheklangan (permissions.admin_view_shop). Frappe esa oxirgi
+// filtrlarni eslab qoladi — boshqa do'kon panelida yoki admin sahifasida qo'yilgan «Do'kon = X» filtri bu yerda qolsa,
+// ro'yxat bo'sh chiqardi («tovar yo'q bo'lib qoldi»). Shu do'konniki bo'lmagan «shop» filtrlari tashlab yuboriladi.
+function mp_patch_list_filters() {
+	const ListView = frappe.views && frappe.views.ListView;
+	if (!ListView || ListView.prototype.__mp_shop_filters) return;
+	const validate = ListView.prototype.validate_filters;
+	ListView.prototype.validate_filters = function (filters) {
+		const out = validate.call(this, filters);
+		const view = frappe.boot.marketplace_shop;
+		if (!view?.admin_view) return out;
+		return out.filter((f) => f[1] !== "shop" || (f[2] === "=" && f[3] === view.name));
+	};
+	ListView.prototype.__mp_shop_filters = true;
+}
+mp_patch_list_filters();
+$(document).on("app_ready", mp_patch_list_filters);
+
 // Admin do'kon panelida bo'lsa: sahifa tepasida ingichka qator va qaytish tugmasi.
 // Admin sahifalariga (Desktop yoki /desk/marketplace/...) o'tsa — do'kon panelidan o'zi chiqadi
 $(document).on("app_ready", () => {

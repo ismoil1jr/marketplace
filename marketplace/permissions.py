@@ -131,8 +131,8 @@ def kontragent_query(user=None):
 	return shop_query(user, "Kontragent")
 
 
-def telegram_mijoz_query(user=None):
-	return shop_query(user, "Telegram Mijoz")
+def sayt_mijozi_query(user=None):
+	return shop_query(user, "Sayt Mijozi")
 
 
 # Bu ro'yxatlarda sotuvchini User Permission cheklaydi, lekin admin "Do'kon paneli"da ham faqat o'sha do'kon ko'rinsin

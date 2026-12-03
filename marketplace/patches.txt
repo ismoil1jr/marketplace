@@ -3,6 +3,7 @@
 # Read docs to understand patches: https://frappeframework.com/docs/v14/user/en/database-migrations
 marketplace.patches.create_sales_role
 marketplace.patches.rename_aloqa_yozuvi
+marketplace.patches.rename_telegram_mijoz
 [post_model_sync]
 # Patches added in this section will be executed after doctypes are migrated
 marketplace.patches.rename_doimiy_mijoz_full_name
@@ -28,3 +29,4 @@ marketplace.patches.hamkorlik_pdf_rekvizit
 marketplace.patches.murojaat_oxirgi_natija
 marketplace.patches.chegirma_soat_olib_tashlandi
 marketplace.patches.tolangan_buyurtma_oladi
+marketplace.patches.sms_kirish_sozlamalari

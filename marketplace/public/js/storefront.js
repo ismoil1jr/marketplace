@@ -1114,100 +1114,265 @@
 		return body.message;
 	}
 
-	// ---------- Kirish: Telegram orqali (telefon, ism va familiya Telegram'dan keladi) ----------
-	// Belgilash: macros.html auth_form(). Savat, "Buyurtmalarim" va buyurtma sahifasida ishlatiladi.
-	// Tugma botni t.me/<bot>?start=l<id> bilan ochadi; botda shu sahifadagi kirish kodi va «Ha, kirish» chiqadi (Pont kabi).
-	// Mijoz bosgach, shu sahifa har 2 soniyada so'rab turgan telegram_login_status sessiyani ochadi (tg_login.py).
+	// ---------- Kirish: telefon → «robot emasman» (Cloudflare Turnstile) → SMS kod (phone_login.py) ----------
+	// Belgilash: macros.html phone_flow(). Kod aynan shu raqam va shu so'rov (rid) uchun — rid faqat shu sahifa xotirasida.
+	let turnstileLoading = null;
+	function loadTurnstile() {
+		if (window.turnstile) return Promise.resolve(window.turnstile);
+		if (!turnstileLoading) {
+			turnstileLoading = new Promise((resolve, reject) => {
+				window.__sfTurnstileReady = () => resolve(window.turnstile);
+				const s = document.createElement("script");
+				s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=__sfTurnstileReady";
+				s.async = true;
+				s.onerror = () => {
+					turnstileLoading = null;
+					s.remove();
+					reject(new Error("Tekshiruv yuklanmadi. Internetni tekshirib, qayta urinib ko‘ring."));
+				};
+				document.head.append(s);
+			});
+		}
+		return turnstileLoading;
+	}
+
+	// "+998 90 123-45-67", "998901234567", "90 123 45 67" → "901234567"
+	const phoneDigits = (v) => {
+		let d = (v || "").replace(/\D/g, "");
+		if (d.length > 9 && d.startsWith("998")) d = d.slice(3);
+		return d.slice(0, 9);
+	};
+	const formatPhone = (d) => [d.slice(0, 2), d.slice(2, 5), d.slice(5, 7), d.slice(7, 9)].filter(Boolean).join(" ");
+	const clock = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+
+	// flow: [data-sms-auth]. onDone(natija): login — me {name, phone_masked}; phone — yangi profil
+	function initPhoneFlow(flow, { onDone }) {
+		const purpose = flow.dataset.purpose;
+		const steps = Object.fromEntries($$("[data-step]", flow).map((el) => [el.dataset.step, el]));
+		const phoneIn = $("[data-phone]", flow), sendBtn = $("[data-send]", flow);
+		const codeIn = $("[data-code]", flow), cells = $("[data-cells]", flow), otpBox = $("[data-otp]", flow);
+		const resendBtn = $("[data-resend]", flow), timerEl = $("[data-timer]", flow);
+		const dark = document.body.classList.contains("layout-story");
+		let req = { phone: "", rid: "", length: 4 }, current = "phone", timer = null, widget = null, busy = false, hideTimer = null;
+
+		const setErr = (msg = "") => { const el = $("[data-err]", steps[current]); if (el) el.textContent = msg; };
+		const show = (name) => {
+			current = name;
+			for (const [key, el] of Object.entries(steps)) el.hidden = key !== name;
+			steps[name].classList.remove("gl-in");
+			void steps[name].offsetWidth; // animatsiya qaytadan boshlansin
+			steps[name].classList.add("gl-in");
+			setErr("");
+		};
+
+		phoneIn.addEventListener("input", () => {
+			const d = phoneDigits(phoneIn.value);
+			phoneIn.value = formatPhone(d);
+			sendBtn.disabled = d.length !== 9 || busy;
+			setErr("");
+		});
+		phoneIn.addEventListener("keydown", (e) => { if (e.key === "Enter" && !sendBtn.disabled) { e.preventDefault(); sendBtn.click(); } });
+
+		// Turnstile vidjeti: odatda o'zi bir soniyada o'tadi, shubhali bo'lsa «Men robot emasman» belgisini so'raydi
+		async function captcha() {
+			if (!flow.dataset.siteKey) return ""; // kalit hali kiritilmagan — server «vaqtincha ishlamayapti» deydi
+			const box = $("[data-captcha]", steps[current]);
+			const ts = await loadTurnstile();
+			clearTimeout(hideTimer); // oldingi tekshiruvning «yashirish» taymeri yangi vidjetni yopib qo'ymasin
+			if (widget !== null) { try { ts.remove(widget); } catch { /* allaqachon yo'q */ } widget = null; }
+			box.hidden = false;
+			box.classList.remove("is-done");
+			return new Promise((resolve, reject) => {
+				widget = ts.render($("[data-captcha-box]", box), {
+					sitekey: flow.dataset.siteKey,
+					size: "flexible",
+					theme: dark ? "dark" : "light",
+					callback: (token) => { box.classList.add("is-done"); hideTimer = setTimeout(() => (box.hidden = true), 700); resolve(token); },
+					"error-callback": () => { reject(new Error("Tekshiruvdan o‘tib bo‘lmadi. Qayta urinib ko‘ring.")); return true; },
+					"expired-callback": () => reject(new Error("Tekshiruv vaqti tugadi. Qayta urinib ko‘ring.")),
+					"timeout-callback": () => reject(new Error("Tekshiruv vaqti tugadi. Qayta urinib ko‘ring.")),
+				});
+			});
+		}
+
+		async function send() {
+			if (busy) return;
+			busy = true;
+			const btn = current === "phone" ? sendBtn : resendBtn;
+			btn.disabled = true;
+			btn.classList.add("is-busy");
+			setErr("");
+			try {
+				const token = await captcha();
+				const r = await api("sms_code", {
+					shop: SF.shop, phone: req.phone, captcha: token,
+					purpose: purpose === "phone" ? "phone" : "login", path: location.pathname,
+				});
+				req.rid = r.rid;
+				req.length = r.length || 4;
+				$("[data-masked]", flow).textContent = r.masked;
+				buildCells();
+				show("code");
+				countdown(r.resend_after || 60);
+				setTimeout(() => codeIn.focus(), 80);
+			} catch (e) {
+				setErr(e.message);
+				$("[data-captcha]", steps[current]).hidden = true;
+				if (current === "code") resendBtn.disabled = false;
+			} finally {
+				busy = false;
+				btn.classList.remove("is-busy");
+				if (current === "phone") sendBtn.disabled = phoneDigits(phoneIn.value).length !== 9;
+			}
+		}
+
+		sendBtn.addEventListener("click", () => {
+			req.phone = "+998" + phoneDigits(phoneIn.value);
+			send();
+		});
+		resendBtn.addEventListener("click", send);
+		$("[data-edit-phone]", flow).addEventListener("click", () => {
+			clearInterval(timer);
+			show("phone");
+			phoneIn.focus();
+		});
+
+		function countdown(sec) {
+			clearInterval(timer);
+			let left = sec;
+			resendBtn.disabled = true;
+			const tick = () => {
+				timerEl.textContent = left > 0 ? ` · ${clock(left)}` : "";
+				if (left <= 0) { clearInterval(timer); resendBtn.disabled = false; }
+				left -= 1;
+			};
+			tick();
+			timer = setInterval(tick, 1000);
+		}
+
+		// Kod: bitta haqiqiy input (iOS/Android SMS'dagi kodni o'zi taklif qiladi), ustida 4 ta katak
+		function buildCells() {
+			cells.style.setProperty("--n", req.length);
+			cells.innerHTML = Array.from({ length: req.length }, () => '<span class="gl-otp__cell"></span>').join("");
+			codeIn.maxLength = req.length;
+			codeIn.value = "";
+			otpBox.classList.remove("is-error", "is-ok");
+			paint();
+		}
+		function paint() {
+			const v = codeIn.value, focused = document.activeElement === codeIn;
+			[...cells.children].forEach((cell, i) => {
+				cell.textContent = v[i] || "";
+				cell.classList.toggle("is-filled", !!v[i]);
+				cell.classList.toggle("is-active", focused && i === Math.min(v.length, req.length - 1));
+			});
+		}
+		codeIn.addEventListener("input", () => {
+			codeIn.value = codeIn.value.replace(/\D/g, "").slice(0, req.length);
+			otpBox.classList.remove("is-error");
+			setErr("");
+			paint();
+			if (codeIn.value.length === req.length) verify();
+		});
+		codeIn.addEventListener("focus", paint);
+		codeIn.addEventListener("blur", paint);
+
+		async function verify() {
+			if (busy) return;
+			busy = true;
+			otpBox.classList.add("is-busy");
+			try {
+				const data = { phone: req.phone, code: codeIn.value, rid: req.rid };
+				const r = purpose === "phone" ? await api("change_phone", data) : await api("sms_login", { shop: SF.shop, ...data });
+				otpBox.classList.add("is-ok");
+				clearInterval(timer);
+				codeIn.blur();
+				setTimeout(() => (purpose === "login" && r.need_name ? showName() : onDone(r)), 450);
+			} catch (e) {
+				otpBox.classList.add("is-error");
+				setErr(e.message);
+				codeIn.value = "";
+				paint();
+				if (navigator.vibrate) navigator.vibrate(80);
+			} finally {
+				busy = false;
+				otpBox.classList.remove("is-busy");
+			}
+		}
+
+		// Yangi mijoz: kod to'g'ri — ism va familiya (sessiya allaqachon ochilgan)
+		const first = $("[data-first]", flow), last = $("[data-last]", flow), saveName = $("[data-save-name]", flow);
+		function showName() {
+			show("name");
+			setTimeout(() => first.focus(), 80);
+		}
+		if (saveName) {
+			const check = () => (saveName.disabled = !(first.value.trim() && last.value.trim()));
+			first.addEventListener("input", check);
+			last.addEventListener("input", check);
+			last.addEventListener("keydown", (e) => { if (e.key === "Enter" && !saveName.disabled) saveName.click(); });
+			saveName.addEventListener("click", async () => {
+				saveName.disabled = true;
+				saveName.classList.add("is-busy");
+				setErr("");
+				try {
+					const p = await api("save_profile", { first_name: first.value, last_name: last.value });
+					onDone({ name: p.name, phone_masked: p.phone_masked, need_name: false });
+				} catch (e) {
+					setErr(e.message);
+					saveName.disabled = false;
+				} finally {
+					saveName.classList.remove("is-busy");
+				}
+			});
+		}
+
+		return {
+			reset() {
+				clearInterval(timer);
+				req = { phone: "", rid: "", length: 4 };
+				phoneIn.value = "";
+				sendBtn.disabled = true;
+				show("phone");
+			},
+			showName,
+		};
+	}
+
+	// ---------- Kirish: telefon raqami → «robot emasman» → SMS kod (Telegram yo'q) ----------
+	// Belgilash: macros.html auth_form(). Savat, Profil, "Buyurtmalarim" va buyurtma sahifasida.
 	// onUser(me) — kirgandan/chiqqandan keyin (me = null — chiqdi). Qaytaradi: setUser (tashqaridan holatni berish uchun).
 	function initAuth(root, onUser = () => {}) {
+		const flowEl = $("[data-sms-auth]", root);
 		const guest = $("[data-auth-guest]", root), user = $("[data-auth-user]", root);
-		const btn = $("[data-tg-login]", root), wait = $("[data-tg-wait]", root);
-		// So'rov Telegram'ga o'tib qaytganda (yoki sahifa yangilansa) ham saqlanadi: {id, secret, link, code, until, started}
-		const LOGIN_KEY = `sf_tg_login:${SF.shop}`;
-		let login = null, timer = null, busy = false;
-
-		const save = () => { try { localStorage.setItem(LOGIN_KEY, JSON.stringify(login)); } catch (e) {} };
-		const forget = () => { try { localStorage.removeItem(LOGIN_KEY); } catch (e) {} };
-		const stop = () => { clearInterval(timer); timer = null; wait.hidden = true; };
-
+		let flow = null;
 		const setUser = (me) => {
+			if (me && me.need_name) {
+				// Kirgan, lekin hali ismini yozmagan (masalan, savatga qaytib keldi) — ism qadami
+				guest.hidden = false;
+				user.hidden = true;
+				flow.showName();
+				return onUser(null);
+			}
 			guest.hidden = !!me;
 			user.hidden = !me;
 			if (me) {
-				stop();
 				$("[data-me-name]", user).textContent = me.name;
 				$("[data-me-phone]", user).textContent = me.phone_masked;
 			} else {
-				prepare();
+				flow.reset();
 			}
 			onUser(me);
 		};
-
-		// Bot havolasi oldindan olinadi: tugma bosilganda Telegram darhol ochilsin (brauzer yangi oynani to'smasin)
-		async function prepare(fresh = false) {
-			let saved = null;
-			try { saved = JSON.parse(localStorage.getItem(LOGIN_KEY) || "null"); } catch (e) {}
-			if (!fresh && saved && saved.code && saved.until > Date.now() + 60000) {
-				login = saved;
-			} else {
-				btn.setAttribute("aria-disabled", "true");
-				try {
-					const r = await api("telegram_login", { shop: SF.shop, path: location.pathname });
-					login = { id: r.id, secret: r.secret, link: r.link, code: r.code, until: Date.now() + r.ttl * 1000 };
-					save();
-				} catch (e) {
-					return toast(e.message);
-				}
-			}
-			btn.href = login.link;
-			btn.removeAttribute("aria-disabled");
-			$("[data-tg-code]", root).textContent = login.code || "";
-			if (login.started) poll();
-		}
-
-		function poll() {
-			wait.hidden = false;
-			clearInterval(timer);
-			timer = setInterval(check, 2000);
-			check();
-		}
-
-		async function check() {
-			if (busy || !login) return;
-			busy = true;
-			try {
-				const r = await api("telegram_login_status", { login: login.id, secret: login.secret });
-				if (r.status === "ok") {
-					forget();
-					toast("Telefon tasdiqlandi ✓");
-					setUser({ name: r.name, phone_masked: r.phone_masked });
-				} else if (r.status === "expired" || r.status === "cancelled") {
-					stop();
-					forget();
-					toast(r.status === "cancelled" ? "Kirish bekor qilindi" : "Vaqt tugadi — tugmani qaytadan bosing");
-					prepare(true);
-				}
-			} catch (e) { /* tarmoq uzilsa — keyingi safar yana so'raladi */ } finally {
-				busy = false;
-			}
-		}
-
-		btn.addEventListener("click", (e) => {
-			if (!login || btn.hasAttribute("aria-disabled")) return e.preventDefault();
-			login.started = true;
-			save();
-			poll();
-		});
-		// Telefonda Telegram'dan qaytilganda darhol tekshiriladi (fonda taymerlar to'xtab turadi)
-		document.addEventListener("visibilitychange", () => !document.hidden && timer && check());
-		$("[data-logout]", root).addEventListener("click", async () => {
+		flow = initPhoneFlow(flowEl, { onDone: (me) => { toast("Xush kelibsiz ✓"); setUser(me); } });
+		$("[data-logout]", root)?.addEventListener("click", async () => {
 			await api("logout", {}).catch(() => {});
 			setUser(null);
 		});
 		return setUser;
 	}
 
-	// ---------- Rasmiylashtirish: Telegram orqali kirish → buyurtma ----------
+	// ---------- Rasmiylashtirish: SMS bilan kirish → buyurtma ----------
 	function initCheckout() {
 		const form = $("[data-checkout-form]");
 		if (!form) return;
@@ -1280,6 +1445,119 @@
 			await api("logout", {}).catch(() => {});
 			location.reload();
 		});
+	}
+
+	// ---------- Profil: tizimdan chiqish, shaxsiy ma'lumotlar, raqamni o'zgartirish ----------
+	function initProfile() {
+		$("[data-profile-logout]")?.addEventListener("click", async (e) => {
+			const btn = e.currentTarget;
+			const ok = await confirmSheet({
+				title: "Tizimdan chiqasizmi?",
+				text: "Qaytib kirish uchun raqamingizga SMS kod keladi. Buyurtmalaringiz saqlanib qoladi.",
+				yes: "Chiqish", no: "Qolish",
+			});
+			if (!ok) return;
+			btn.disabled = true;
+			await api("logout", {}).catch(() => {});
+			location.href = withPreview(SF.base);
+		});
+
+		const form = $("[data-profile-form]");
+		if (!form) return;
+		const save = $("[data-save]", form), cancel = $("[data-cancel]", form), err = $("[data-err]", form);
+		const values = () => ({
+			first_name: form.elements.first_name.value.trim(),
+			last_name: form.elements.last_name.value.trim(),
+			birth_date: form.elements.birth_date.value,
+			gender: form.querySelector("input[name=gender]:checked")?.value || "",
+		});
+		const fill = (v) => {
+			form.elements.first_name.value = v.first_name;
+			form.elements.last_name.value = v.last_name;
+			form.elements.birth_date.value = v.birth_date;
+			$$("input[name=gender]", form).forEach((r) => (r.checked = r.value === v.gender));
+		};
+		let saved = values();
+		const dirty = () => JSON.stringify(values()) !== JSON.stringify(saved);
+		// O'zgarish bor — «Bekor qilish» chiqadi; saqlangach yoki bekor qilingach yo'qoladi
+		const refresh = () => {
+			const d = dirty();
+			cancel.hidden = !d;
+			save.disabled = !d;
+			form.classList.toggle("is-dirty", d);
+		};
+		form.addEventListener("input", () => { err.textContent = ""; refresh(); });
+		form.addEventListener("change", refresh);
+		cancel.addEventListener("click", () => { fill(saved); err.textContent = ""; refresh(); });
+		form.addEventListener("submit", async (e) => {
+			e.preventDefault();
+			if (!dirty()) return;
+			save.disabled = true;
+			save.classList.add("is-busy");
+			try {
+				const p = await api("save_profile", values());
+				saved = { first_name: p.first_name, last_name: p.last_name, birth_date: p.birth_date, gender: p.gender };
+				fill(saved);
+				toast("Saqlandi ✓");
+			} catch (ex) {
+				err.textContent = ex.message;
+			} finally {
+				save.classList.remove("is-busy");
+				refresh();
+			}
+		});
+		addEventListener("beforeunload", (e) => { if (dirty()) { e.preventDefault(); e.returnValue = ""; } });
+
+		// Raqamni o'zgartirish: pastdan chiqadigan oyna, yangi raqamga SMS kod
+		const sheet = $("[data-sheet]");
+		if (!sheet) return;
+		const flowEl = $("[data-sms-auth]", sheet);
+		let lastFocus = null;
+		const close = () => {
+			sheet.classList.remove("is-open");
+			setTimeout(() => { sheet.hidden = true; lastFocus?.focus(); }, 380);
+		};
+		const flow = initPhoneFlow(flowEl, {
+			onDone: (p) => {
+				$("[data-phone-pretty]").textContent = p.phone_pretty;
+				close();
+				toast("Telefon raqami o‘zgartirildi ✓");
+			},
+		});
+		$("[data-change-phone]").addEventListener("click", (e) => {
+			lastFocus = e.currentTarget;
+			flow.reset();
+			sheet.hidden = false;
+			requestAnimationFrame(() => sheet.classList.add("is-open"));
+			setTimeout(() => $("[data-phone]", sheet).focus(), 360);
+		});
+		$$("[data-sheet-close]", sheet).forEach((b) => b.addEventListener("click", close));
+		document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !sheet.hidden) close(); });
+	}
+
+	// ---------- Buyurtmalarim: «Barcha buyurtmalar» / «Aktiv» ----------
+	function initOrderTabs() {
+		const seg = $("[data-order-tabs]");
+		if (!seg) return;
+		const tabs = $$("[data-tab]", seg);
+		const pick = (name, focus = false) => {
+			tabs.forEach((t, i) => {
+				const on = t.dataset.tab === name;
+				t.setAttribute("aria-selected", String(on));
+				t.tabIndex = on ? 0 : -1;
+				if (on) { seg.dataset.active = i; if (focus) t.focus(); }
+			});
+			$$("[data-tab-panel]").forEach((p) => (p.hidden = p.dataset.tabPanel !== name));
+			history.replaceState(null, "", location.pathname + location.search + (name === "active" ? "#aktiv" : ""));
+		};
+		tabs.forEach((t, i) => {
+			t.addEventListener("click", () => pick(t.dataset.tab));
+			t.addEventListener("keydown", (e) => {
+				if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+				pick(tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length].dataset.tab, true);
+			});
+		});
+		pick(location.hash === "#aktiv" ? "active" : "all");
 	}
 
 	// ---------- To'lov sahifasi ----------
@@ -1413,6 +1691,8 @@
 	initRowSteppers();
 	initCheckout();
 	initAccount();
+	initProfile();
+	initOrderTabs();
 	initPayment();
 	initAddressEdit();
 

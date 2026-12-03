@@ -156,8 +156,8 @@ def status(login_id, secret):
 
 
 def _listed(shop, phone):
-	doc_name = frappe.db.get_value("Telegram Mijoz", {"shop": shop or ["is", "not set"], "phone": phone})
-	doc = frappe.get_doc("Telegram Mijoz", doc_name) if doc_name else frappe.new_doc("Telegram Mijoz")
+	doc_name = frappe.db.get_value("Sayt Mijozi", {"shop": shop or ["is", "not set"], "phone": phone})
+	doc = frappe.get_doc("Sayt Mijozi", doc_name) if doc_name else frappe.new_doc("Sayt Mijozi")
 	if not doc_name:
 		doc.update({"shop": shop, "phone": phone, "first_login": now_datetime(), "login_count": 0})
 	return doc
@@ -197,7 +197,7 @@ def remember(data, customer):
 
 def remember_order(shop, customer):
 	"""Kirgan mijoz boshqa do'kondan buyurtma berdi (sessiya hamma do'konga bitta): shu do'kon ro'yxatiga ham."""
-	if not frappe.db.exists("Telegram Mijoz", {"shop": shop, "phone": customer.phone}):
+	if not frappe.db.exists("Sayt Mijozi", {"shop": shop, "phone": customer.phone}):
 		_backfill_one(frappe.db.get_value("Customer", customer.customer, ["name", "customer_name", "mp_phone", "creation"], as_dict=True), shop)
 
 
@@ -235,7 +235,7 @@ def sync_registered():
 			for path in frappe.get_all("OTP Request", filters={"phone": c.mp_phone, "return_path": ["like", "/s/%/%"]}, pluck="return_path")
 		}
 		shops = {s for s in shops if s and frappe.db.exists("Shop", s)}
-		listed = set(frappe.get_all("Telegram Mijoz", filters={"phone": c.mp_phone}, pluck="shop"))
+		listed = set(frappe.get_all("Sayt Mijozi", filters={"phone": c.mp_phone}, pluck="shop"))
 		for shop in shops or ({None} if not listed else set()):
 			if shop in listed:
 				continue
@@ -250,37 +250,37 @@ def fetch_photo(name, telegram_id):
 	from marketplace import telegram_bot
 
 	try:
-		if not frappe.db.get_value("Telegram Mijoz", name, "username"):
+		if not frappe.db.get_value("Sayt Mijozi", name, "username"):
 			# Ro'yxatga keyin qo'shilgan (eski) mijoz: @username Telegram'dan
 			username = (telegram_bot.call("getChat", chat_id=int(telegram_id)) or {}).get("username")
 			if username:
-				frappe.db.set_value("Telegram Mijoz", name, "username", f"@{username}", update_modified=False)
+				frappe.db.set_value("Sayt Mijozi", name, "username", f"@{username}", update_modified=False)
 		photos = telegram_bot.call("getUserProfilePhotos", user_id=int(telegram_id), limit=1)
 		if not photos or not photos.get("total_count"):
 			return
 		# Ro'yxat uchun o'rta o'lcham yetarli (~320px), eng kattasi kerak emas
 		sizes = sorted(photos["photos"][0], key=lambda p: p.get("width", 0))
 		size = next((p for p in sizes if p.get("width", 0) >= 300), sizes[-1])
-		if frappe.db.get_value("Telegram Mijoz", name, "photo_id") == size["file_unique_id"]:
+		if frappe.db.get_value("Sayt Mijozi", name, "photo_id") == size["file_unique_id"]:
 			return
 		path = telegram_bot.call("getFile", file_id=size["file_id"])["file_path"]
 		content = telegram_bot.http.get(f"https://api.telegram.org/file/bot{telegram_bot.token()}/{path}", timeout=20).content
 	except (telegram_bot.TelegramError, KeyError, ValueError, OSError) as e:
 		frappe.log_error(f"Telegram profil rasmi olinmadi ({telegram_id}): {e}", "Marketplace Telegram kirish")
 		return
-	old = frappe.get_all("File", filters={"attached_to_doctype": "Telegram Mijoz", "attached_to_name": name, "attached_to_field": "photo"}, pluck="name")
+	old = frappe.get_all("File", filters={"attached_to_doctype": "Sayt Mijozi", "attached_to_name": name, "attached_to_field": "photo"}, pluck="name")
 	file = frappe.get_doc(
 		{
 			"doctype": "File",
 			"file_name": f"telegram-{telegram_id}.jpg",
-			"attached_to_doctype": "Telegram Mijoz",
+			"attached_to_doctype": "Sayt Mijozi",
 			"attached_to_name": name,
 			"attached_to_field": "photo",
 			"is_private": 1,
 			"content": content,
 		}
 	).insert(ignore_permissions=True)
-	frappe.db.set_value("Telegram Mijoz", name, {"photo": file.file_url, "photo_id": size["file_unique_id"]}, update_modified=False)
+	frappe.db.set_value("Sayt Mijozi", name, {"photo": file.file_url, "photo_id": size["file_unique_id"]}, update_modified=False)
 	for f in old:
 		frappe.delete_doc("File", f, ignore_permissions=True, force=True)
 

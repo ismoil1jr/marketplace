@@ -68,10 +68,11 @@
 		{% endif %}
 
 		<div class="sf-top__actions">
-			{% set orders_label = "Buyurtmalarim" if customer else "Kirish" %}
-			<a class="sf-icon-btn sf-orders-btn" href="{{ base }}/buyurtmalarim" aria-label="{{ orders_label }}" title="{{ orders_label }}">
-				<svg><use href="#{{ 'i-receipt' if customer else 'i-user' }}"/></svg>
-				<span class="sf-orders-btn__label">{{ orders_label }}</span>
+			{# Uzum kabi: kirgan mijozga «Profil» (shaxsiy ma'lumotlar, buyurtmalar, chiqish), kirmaganga «Kirish» #}
+			{% set profile_label = "Profil" if customer else "Kirish" %}
+			<a class="sf-icon-btn sf-orders-btn" href="{{ base }}/profil" aria-label="{{ profile_label }}" title="{{ profile_label }}">
+				<svg><use href="#i-user"/></svg>
+				<span class="sf-orders-btn__label">{{ profile_label }}</span>
 			</a>
 			{# Noutbukda: Uzum kabi «Sevimlilar» — bosilsa faqat sevimli tovarlar (storefront.js setGroup "__fav") #}
 			{% if on_catalog %}
@@ -133,30 +134,144 @@
 </article>
 {% endautoescape %}{% endmacro %}
 
-{# Telefon → Telegram kodi → tasdiqlash. JS: storefront.js initAuth(). Savat, "Buyurtmalarim" va buyurtma sahifasida. #}
-{% macro auth_form(intro="Bir marta ro‘yxatdan o‘tasiz.") %}{% autoescape true %}
-{# Telegram orqali kirish (tg_login.py): telefon, ism va familiya Telegram'dan keladi — mijoz hech narsa yozmaydi #}
-<div data-auth-guest>
-	<p class="sf-muted">{{ intro }} Telefon raqamingiz va ismingiz <b>Telegram</b>dan olinadi — hech narsa yozish shart emas.</p>
-	<a class="sf-btn sf-btn--tg sf-btn--block" data-tg-login target="_blank" rel="noopener" aria-disabled="true">
-		<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.3 3.64 12c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.18 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42z"/></svg>
-		Telegram orqali tasdiqlash
-	</a>
-	<div class="sf-tg" data-tg-wait hidden>
-		<div class="sf-tg__code"><span>Kirish kodi</span><b data-tg-code></b></div>
-		<ol class="sf-otp__steps">
-			<li>Telegram'da botimiz ochiladi — <b>Start</b> bosing</li>
-			<li>Botdagi kod shu kod bilan bir xil bo‘lsa — <b>«Ha, kirish»</b> bosing</li>
-			<li>Shu sahifaga qayting — o‘zi davom etadi</li>
-		</ol>
-		<p class="sf-tg__wait"><span class="sf-tg__spin" aria-hidden="true"></span>Tasdiqlash kutilmoqda…</p>
-	</div>
-</div>
+{# Saytga kirish: faqat telefon raqami → «robot emasman» → SMS kod (Telegram yo'q). sms = {site_key} (phone_login.auth_context).
+   head — katta sarlavha (Profil, Buyurtmalarim); savat va buyurtma sahifasida o'z sarlavhasi bor — head=False.
+   JS: storefront.js initAuth() #}
+{% macro auth_form(sms, base="", head=True) %}{% autoescape true %}
+<div data-auth-guest>{{ phone_flow("login", sms.site_key, base, head) }}</div>
 <div class="sf-me" data-auth-user hidden>
 	<span class="sf-me__ok">✓</span>
 	<div><b data-me-name></b><small data-me-phone></small></div>
 	<button type="button" class="sf-link" data-logout>Boshqa raqam</button>
 </div>
+{% endautoescape %}{% endmacro %}
+
+{# Telefon → Cloudflare «robot emasman» → SMS kod (iOS glass). purpose: "login" — kirish (yangi mijoz keyin ismini yozadi),
+   "phone" — Profilda raqamni almashtirish. Kod aynan shu raqam va shu so'rov (rid) uchun: phone_login.verify #}
+{% macro phone_flow(purpose, site_key, base, head=True) %}{% autoescape true %}
+{% set login = purpose == "login" %}
+<div class="gl-flow" data-sms-auth data-purpose="{{ purpose }}" data-site-key="{{ site_key }}">
+	<div class="gl-step" data-step="phone">
+		{% if login %}
+		<header class="gl-head">
+			{% if head %}<p class="gl-eyebrow">Kirish / ro‘yxatdan o‘tish</p>
+			<h2 class="gl-head__title">Do‘konga kirish</h2>{% endif %}
+			<p class="gl-head__sub">Tasdiqlash kodini SMS bilan yuboramiz</p>
+		</header>
+		{% endif %}
+		<div class="gl-control">
+			<label class="gl-label" for="gl-phone-{{ purpose }}">{{ "Yangi telefon raqami" if not login else "Telefon raqami" }}<i aria-hidden="true">*</i></label>
+			<div class="gl-phone">
+				<span class="gl-phone__cc"><svg class="gl-flag" aria-hidden="true"><use href="#i-flag-uz"/></svg>+998</span>
+				<input id="gl-phone-{{ purpose }}" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="90 123 45 67" maxlength="12" data-phone>
+			</div>
+		</div>
+		<div class="gl-captcha" data-captcha hidden>
+			<p>Robot emasligingizni tasdiqlang</p>
+			<div class="gl-captcha__box" data-captcha-box></div>
+		</div>
+		<p class="gl-err" data-err role="alert" aria-live="assertive"></p>
+		<button class="gl-btn" type="button" data-send disabled>{{ "Kirish" if login else "Kod yuborish" }}<svg class="gl-btn__arrow" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+		{% if login %}
+		<p class="gl-secure"><svg aria-hidden="true"><use href="#i-lock"/></svg>Himoyalangan ulanish · parol kerak emas</p>
+		<p class="gl-fine gl-fine--rule">Kirish orqali siz <a href="{{ base }}/maxfiylik">shaxsiy ma’lumotlarni qayta ishlash siyosati</a>ga rozilik bildirasiz</p>
+		{% endif %}
+	</div>
+	<div class="gl-step" data-step="code" hidden>
+		{% if login %}
+		<header class="gl-head">
+			{% if head %}<p class="gl-eyebrow">Tasdiqlash</p>
+			<h2 class="gl-head__title">SMS kodni kiriting</h2>{% endif %}
+			<p class="gl-head__sub">4 xonali kod <b data-masked></b> raqamiga yuborildi</p>
+		</header>
+		{% else %}
+		<p class="gl-sent">4 xonali kod <b data-masked></b> raqamiga yuborildi</p>
+		{% endif %}
+		<label class="gl-otp" data-otp>
+			<input type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="4" data-code aria-label="SMS’dagi 4 xonali kod">
+			<span class="gl-otp__cells" aria-hidden="true" data-cells></span>
+		</label>
+		<p class="gl-err" data-err role="alert" aria-live="assertive"></p>
+		<div class="gl-captcha" data-captcha hidden>
+			<p>Robot emasligingizni tasdiqlang</p>
+			<div class="gl-captcha__box" data-captcha-box></div>
+		</div>
+		<div class="gl-code-actions">
+			<button type="button" class="gl-resend" data-resend disabled>Kodni qayta yuborish<span data-timer></span></button>
+			<button type="button" class="gl-textbtn" data-edit-phone>Raqamni o‘zgartirish</button>
+		</div>
+	</div>
+	{% if login %}
+	<div class="gl-step" data-step="name" hidden>
+		<header class="gl-head">
+			{% if head %}<p class="gl-eyebrow">Oxirgi qadam</p>
+			<h2 class="gl-head__title">Tanishib olaylik</h2>{% endif %}
+			<p class="gl-head__sub">Buyurtmangizni shu ism bilan rasmiylashtiramiz</p>
+		</header>
+		<div class="pf-fields">
+			<label class="pf-field"><span>Ism</span><input type="text" autocomplete="given-name" maxlength="40" data-first placeholder="Ismingiz"></label>
+			<label class="pf-field"><span>Familiya</span><input type="text" autocomplete="family-name" maxlength="40" data-last placeholder="Familiyangiz"></label>
+		</div>
+		<p class="gl-err" data-err role="alert" aria-live="assertive"></p>
+		<button class="gl-btn" type="button" data-save-name disabled>Davom etish<svg class="gl-btn__arrow" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+	</div>
+	{% endif %}
+</div>
+{% endautoescape %}{% endmacro %}
+
+{# Kirish sahifasi (Profil, Buyurtmalarim): telefonda — bitta karta; noutbukda chapda forma, o'ngda do'kon rangidagi panel #}
+{% macro login_panel(shop, sms, base) %}{% autoescape true %}
+<div class="pf-auth">
+	<section class="pf-auth__main" data-auth-page>{{ auth_form(sms, base) }}</section>
+	<aside class="pf-auth__aside">
+		<div class="pf-auth__shop">
+			{{ shop_avatar(shop) }}
+			<span><b>{{ shop.shop_name }}</b>{% if shop.city %}<small>{{ shop.city }}</small>{% endif %}</span>
+		</div>
+		<p class="pf-auth__lead">Bitta raqam — barcha buyurtmalaringiz bir joyda</p>
+		<ul class="pf-perks">
+			<li><svg aria-hidden="true"><use href="#i-box"/></svg><span>Buyurtmangiz qayerdaligini shu yerda kuzatasiz</span></li>
+			<li><svg aria-hidden="true"><use href="#i-user"/></svg><span>Keyingi xaridda ism va raqam qayta so‘ralmaydi</span></li>
+			<li><svg aria-hidden="true"><use href="#i-lock"/></svg><span>Parol yo‘q — har safar SMS kod bilan kirasiz</span></li>
+		</ul>
+	</aside>
+</div>
+{% endautoescape %}{% endmacro %}
+
+{# Profil menyusi: telefonda — Profil sahifasining o'zi, noutbukda — har bir profil sahifasida chapda (Uzum kabi).
+   active: "orders" | "info" | "" ; desk_only — telefonda yashirin (ichki sahifalarda) #}
+{% macro profile_side(base, me, initials, active="", active_count=0, desk_only=False) %}{% autoescape true %}
+<aside class="pf-side{% if desk_only %} pf-side--desk{% endif %}" aria-label="Profil menyusi">
+	<a class="pf-me" href="{{ base }}/profil/malumotlar">
+		<span class="pf-avatar" aria-hidden="true">{% if initials %}{{ initials }}{% else %}<svg><use href="#i-user"/></svg>{% endif %}</span>
+		<span class="pf-me__text"><b>{{ me.name or "Ismingizni yozing" }}</b><small>{{ me.phone_pretty }}</small></span>
+		<svg class="pf-chev" aria-hidden="true"><use href="#i-chev"/></svg>
+	</a>
+	<nav class="pf-nav">
+		<a class="pf-nav__a{% if active == 'orders' %} is-active{% endif %}" href="{{ base }}/buyurtmalarim"{% if active == 'orders' %} aria-current="page"{% endif %}>
+			<span class="pf-ico"><svg><use href="#i-box"/></svg></span>
+			<span class="pf-nav__label">Buyurtmalarim</span>
+			{% if active_count %}<span class="pf-badge" title="Aktiv buyurtmalar">{{ active_count }}</span>{% endif %}
+			<svg class="pf-chev" aria-hidden="true"><use href="#i-chev"/></svg>
+		</a>
+		<a class="pf-nav__a{% if active == 'info' %} is-active{% endif %}" href="{{ base }}/profil/malumotlar"{% if active == 'info' %} aria-current="page"{% endif %}>
+			<span class="pf-ico"><svg><use href="#i-user"/></svg></span>
+			<span class="pf-nav__label">Shaxsiy ma’lumotlar</span>
+			<svg class="pf-chev" aria-hidden="true"><use href="#i-chev"/></svg>
+		</a>
+		<a class="pf-nav__a" href="{{ base }}/maxfiylik">
+			<span class="pf-ico"><svg><use href="#i-shield"/></svg></span>
+			<span class="pf-nav__label">Maxfiylik siyosati</span>
+			<svg class="pf-chev" aria-hidden="true"><use href="#i-chev"/></svg>
+		</a>
+	</nav>
+	<div class="pf-nav">
+		<button type="button" class="pf-nav__a pf-nav__a--danger" data-profile-logout>
+			<span class="pf-ico"><svg><use href="#i-logout"/></svg></span>
+			<span class="pf-nav__label">Tizimdan chiqish</span>
+		</button>
+	</div>
+</aside>
 {% endautoescape %}{% endmacro %}
 
 {# "Buyurtmalarim" ro'yxatidagi bitta qator #}

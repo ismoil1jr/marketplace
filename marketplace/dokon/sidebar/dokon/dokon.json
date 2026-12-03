@@ -212,10 +212,10 @@
    "parentfield": "items",
    "parenttype": "Sidebar",
    "type": "Link",
-   "label": "Telegram mijozlar",
+   "label": "Sayt mijozlari",
    "link_type": "DocType",
-   "link_to": "Telegram Mijoz",
-   "icon": "send",
+   "link_to": "Sayt Mijozi",
+   "icon": "user-check",
    "idx": 15
   },
   {
@@ -287,7 +287,7 @@
    "icon": "store"
   }
  ],
- "modified": "2026-11-12 15:00:00.000000",
+ "modified": "2026-12-01 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Dokon",
  "name": "Dokon",

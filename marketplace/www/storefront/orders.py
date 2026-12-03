@@ -1,21 +1,10 @@
-import frappe
-
-from marketplace import customers, orders, otp, storefront
+from marketplace import phone_login
 
 no_cache = 1
 
 
 def get_context(context):
-	shop = storefront.get_shop(frappe.form_dict.shop)
-	context.shop = shop
-	context.base = f"/s/{shop.name}"
-	context.catalog_json = {}
-	context.asset_version = storefront.asset_version()
-	context.noindex = 1  # shaxsiy sahifa — Google'da chiqmaydi
-	context.csrf_token = frappe.session.data.csrf_token or ""
-
-	# Faqat sessiyadagi mijozning va faqat shu do'kondagi buyurtmalari
-	customer = customers.current_customer()
-	context.customer = customer
-	context.phone_masked = otp.mask_phone(customer.phone) if customer else ""
-	context.active, context.done = orders.list_orders_for_customer(customer, shop.name) if customer else ([], [])
+	"""Buyurtmalarim: faqat sessiyadagi mijozning va faqat shu do'kondagi buyurtmalari."""
+	phone_login.page_context(context)  # me, initials, active, done, active_count
+	# «Barcha buyurtmalar» tabi: jarayondagi, topshirilgan va bekor qilinganlar — yangilari birinchi
+	context.all_orders = sorted(context.active + context.done, key=lambda o: o.creation, reverse=True)
