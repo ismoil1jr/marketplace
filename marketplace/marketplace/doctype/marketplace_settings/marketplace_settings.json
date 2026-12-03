@@ -4,6 +4,17 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "sb_sms",
+  "smsfly_api_key",
+  "sms_text_login",
+  "sms_text_phone",
+  "sms_daily_limit",
+  "sms_ip_per_hour",
+  "cb_sms",
+  "turnstile_site_key",
+  "turnstile_secret_key",
+  "sms_callback_url",
+  "sms_callback_secret",
   "sb_otp",
   "otp_provider",
   "telegram_gateway_token",
@@ -43,57 +54,15 @@
  ],
  "fields": [
   {
-   "fieldname": "sb_otp",
+   "fieldname": "sb_sms",
    "fieldtype": "Section Break",
-   "label": "Tasdiqlash kodi (OTP)"
-  },
-  {
-   "fieldname": "otp_provider",
-   "fieldtype": "Select",
-   "label": "OTP provayderi",
-   "options": "Test (konsol)\nTelegram Bot\nTelegram Gateway",
-   "default": "Test (konsol)",
-   "description": "Faqat Telegram bot ichidagi eski kodlar uchun. Saytga kirishga ta'sir qilmaydi: saytga har doim telefon + SMS kod (SMSFLY) bilan kiriladi — kod 4 xonali, qayta yuborish 20 soniya (1 daqiqada 3 ta)."
-  },
-  {
-   "fieldname": "telegram_gateway_token",
-   "fieldtype": "Password",
-   "label": "Telegram Gateway API token",
-   "depends_on": "eval:doc.otp_provider=='Telegram Gateway'",
-   "description": "gateway.telegram.org → API token"
+   "label": "Saytga kirish (SMS): kalitlar, matnlar va himoya"
   },
   {
    "fieldname": "smsfly_api_key",
    "fieldtype": "Password",
    "label": "SMSFLY API kaliti",
    "description": "SMSFLY kabineti → API-kalitlar. Saytga faqat telefon + SMS kod bilan kiriladi: shu kalit va Turnstile kalitlari bo'lmasa kod yuborilmaydi."
-  },
-  {
-   "fieldname": "cb_otp",
-   "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "otp_length",
-   "fieldtype": "Int",
-   "label": "Kod uzunligi",
-   "default": "6"
-  },
-  {
-   "fieldname": "otp_ttl",
-   "fieldtype": "Int",
-   "label": "Kod amal qilish muddati (soniya)",
-   "default": "300"
-  },
-  {
-   "fieldname": "otp_resend_after",
-   "fieldtype": "Int",
-   "label": "Qayta yuborish (soniya)",
-   "default": "60"
-  },
-  {
-   "fieldname": "sb_sms",
-   "fieldtype": "Section Break",
-   "label": "SMS orqali kirish: matnlar va himoya"
   },
   {
    "fieldname": "sms_text_login",
@@ -152,16 +121,46 @@
    "hidden": 1
   },
   {
-   "fieldname": "sb_session",
+   "fieldname": "sb_otp",
    "fieldtype": "Section Break",
-   "label": "Mijoz sessiyasi"
+   "label": "Telegram bot ichidagi kodlar (eski)"
   },
   {
-   "fieldname": "session_days",
+   "fieldname": "otp_provider",
+   "fieldtype": "Select",
+   "label": "OTP provayderi",
+   "options": "Test (konsol)\nTelegram Bot\nTelegram Gateway",
+   "default": "Test (konsol)",
+   "description": "Faqat Telegram bot ichidagi eski kodlar uchun. Saytga kirishga ta'sir qilmaydi: saytga har doim telefon + SMS kod (SMSFLY) bilan kiriladi — kod 4 xonali, qayta yuborish 60 soniyadan keyin, bitta raqamga daqiqasiga 3 tadan ko‘p emas."
+  },
+  {
+   "fieldname": "telegram_gateway_token",
+   "fieldtype": "Password",
+   "label": "Telegram Gateway API token",
+   "depends_on": "eval:doc.otp_provider=='Telegram Gateway'",
+   "description": "gateway.telegram.org → API token"
+  },
+  {
+   "fieldname": "cb_otp",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "otp_length",
    "fieldtype": "Int",
-   "label": "Sessiya muddati (kun)",
-   "default": "30",
-   "description": "Shu muddat ichida mijoz qayta kod kiritmasdan buyurtma bera oladi"
+   "label": "Kod uzunligi",
+   "default": "6"
+  },
+  {
+   "fieldname": "otp_ttl",
+   "fieldtype": "Int",
+   "label": "Kod amal qilish muddati (soniya)",
+   "default": "300"
+  },
+  {
+   "fieldname": "otp_resend_after",
+   "fieldtype": "Int",
+   "label": "Qayta yuborish (soniya)",
+   "default": "60"
   },
   {
    "fieldname": "sb_bot",
@@ -208,6 +207,18 @@
    "fieldtype": "Data",
    "label": "Bot holati",
    "read_only": 1
+  },
+  {
+   "fieldname": "sb_session",
+   "fieldtype": "Section Break",
+   "label": "Mijoz sessiyasi"
+  },
+  {
+   "fieldname": "session_days",
+   "fieldtype": "Int",
+   "label": "Sessiya muddati (kun)",
+   "default": "30",
+   "description": "Shu muddat ichida mijoz qayta kod kiritmasdan buyurtma bera oladi"
   },
   {
    "fieldname": "sb_platform",
@@ -322,7 +333,7 @@
   }
  ],
  "links": [],
- "modified": "2026-11-30 18:00:00.000000",
+ "modified": "2026-12-04 02:00:00.000000",
  "modified_by": "Administrator",
  "module": "Marketplace",
  "name": "Marketplace Settings",

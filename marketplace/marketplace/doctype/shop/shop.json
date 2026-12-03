@@ -246,6 +246,13 @@
    "label": "Aloqa va yuridik"
   },
   {
+   "fieldname": "phone",
+   "fieldtype": "Data",
+   "label": "Call-center raqami",
+   "options": "Phone",
+   "description": "Mijozga saytda ko'rinadi: savatda «Manzil» tagida, buyurtma sahifasida va sayt pastida. Bosilsa qo'ng'iroq qiladi — mijoz haqiqiy do'kon ekanini ko'radi. Masalan: +998 50 781 86 76"
+  },
+  {
    "fieldname": "instagram",
    "fieldtype": "Small Text",
    "label": "Instagram",
@@ -280,13 +287,6 @@
    "fieldtype": "Data",
    "label": "WhatsApp",
    "description": "Telefon raqam (+998 90 123 45 67) yoki wa.me havolasi"
-  },
-  {
-   "fieldname": "phone",
-   "fieldtype": "Data",
-   "label": "Call-center raqami",
-   "options": "Phone",
-   "description": "Mijozga saytda ko'rinadi: savatda «Manzil» tagida, buyurtma sahifasida va sayt pastida. Bosilsa qo'ng'iroq qiladi — mijoz haqiqiy do'kon ekanini ko'radi. Masalan: +998 50 781 86 76"
   },
   {
    "fieldname": "delivery_info",
