@@ -152,8 +152,18 @@ def extend_bootinfo(bootinfo):
 
 
 def hide_seller_shell(bootinfo):
-	"""Admin (Administrator'da hamma rollar bor) "Do'konim"ni ko'rmasin: unga Marketplace yetarli."""
-	(bootinfo.get("module_sidebars") or {}).pop("Dokon", None)
+	"""Admin (Administrator'da hamma rollar bor) "Do'konim" workspace'ini ro'yxatda ko'rmasin: unga Marketplace yetarli.
+
+	«Dokon» yon paneli (module_sidebars) o'chirilmaydi: Frappe canonical_shell / entity_module / home_shell'ni shu
+	panelga bog'laydi (Tovarlar, Coin tovarlari, Buyurtmalar...). Paneli o'chirilsa bu sahifalar adminda
+	«Dokon» sarlavhasi va «No Sidebar Items» bilan bo'sh ochilardi."""
+	# Yashirilgan workspace'ga olib boradigan «Bosh sahifa» adminda «Page dokonim not found» chiqarmasin
+	hidden = {WORKSPACE, COURIER_WORKSPACE}
+	dokon = (bootinfo.get("module_sidebars") or {}).get("Dokon")
+	if dokon:
+		dokon["items"] = [
+			i for i in dokon["items"] if not (i.get("link_type") == "Workspace" and i.get("link_to") in hidden)
+		]
 	workspaces = bootinfo.get("workspaces") or {}
 	if workspaces.get("pages"):
 		workspaces["pages"] = [p for p in workspaces["pages"] if p.get("name") not in (WORKSPACE, COURIER_WORKSPACE)]
