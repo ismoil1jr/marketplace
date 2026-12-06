@@ -1600,6 +1600,8 @@ html.sf-noscroll, html.sf-noscroll body { overflow: hidden; }
 /* Coin tovar galereyasi: scroll-snap lenta, tepada nuqtalar, noutbukda strelkalar */
 .cn-gal__track { position: absolute; inset: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
 .cn-gal__track::-webkit-scrollbar { display: none; }
+.cn-gal__track:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.cn-gal__sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .cn-item__img .cn-gal__track img { position: static; flex: 0 0 100%; width: 100%; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; }
 .cn-gal__dots { position: absolute; top: 10px; left: 0; right: 0; display: flex; justify-content: center; gap: 5px; pointer-events: none; }
 .cn-gal__dots span { width: 6px; height: 6px; border-radius: 3px; background: rgb(255 255 255 / .7); box-shadow: 0 0 0 1px rgb(0 0 0 / .18); transition: width .2s ease, background .2s; }

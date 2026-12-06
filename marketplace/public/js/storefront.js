@@ -1667,16 +1667,37 @@
 		$$("[data-cn-gal]", root).forEach((track) => {
 			const box = track.parentElement;
 			const dots = $$("[data-cn-dot]", box);
-			const cur = () => Math.round(track.scrollLeft / (track.clientWidth || 1));
-			const sync = () => dots.forEach((d, k) => d.classList.toggle("is-active", k === cur()));
-			track.addEventListener("scroll", sync, { passive: true });
-			$$("[data-cn-step]", box).forEach((b) =>
-				b.addEventListener("click", () => {
-					const n = dots.length;
-					const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
-					track.scrollTo({ left: ((cur() + Number(b.dataset.cnStep) + n) % n) * track.clientWidth, behavior });
-				})
-			);
+			const counter = $("[data-cn-count]", box);
+			const n = dots.length;
+			// Kuzatiladigan indeks: silliq aylanish paytida scrollLeft o'qilmaydi — ketma-ket bosish rasm o'tkazib yubormaydi/takrorlamaydi
+			let idx = 0, lock = 0;
+			const show = () => {
+				dots.forEach((d, k) => d.classList.toggle("is-active", k === idx));
+				if (counter) counter.textContent = `${idx + 1}/${n}`;
+			};
+			const goTo = (i, behavior) => {
+				idx = (i + n) % n;
+				lock = Date.now() + (behavior === "smooth" ? 450 : 0);
+				track.scrollTo({ left: idx * track.clientWidth, behavior });
+				show();
+			};
+			const step = (d) => goTo(idx + d, matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
+			// Barmoq bilan surish: indeks scrollLeft'dan olinadi (dasturiy aylanish tugaguncha emas)
+			track.addEventListener("scroll", () => {
+				if (Date.now() < lock) return;
+				const k = Math.min(n - 1, Math.max(0, Math.round(track.scrollLeft / (track.clientWidth || 1))));
+				if (k !== idx) { idx = k; show(); }
+			}, { passive: true });
+			$$("[data-cn-step]", box).forEach((b) => b.addEventListener("click", () => step(Number(b.dataset.cnStep))));
+			track.addEventListener("keydown", (e) => {
+				const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+				if (!d) return;
+				e.preventDefault();
+				step(d);
+			});
+			// Burilish/o'lcham o'zgarsa joriy rasm joyida qolsin
+			window.addEventListener("resize", () => goTo(idx, "auto"));
+			show();
 		});
 
 		const render = () => {

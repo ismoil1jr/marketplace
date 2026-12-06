@@ -418,9 +418,10 @@
 	{% set rasmlar = t.rasmlar if t.rasmlar else ([t.rasm] if t.rasm else []) %}
 	<div class="cn-item__img{% if rasmlar | length > 1 %} cn-gal{% endif %}">
 		{%- if rasmlar | length > 1 -%}
-		<div class="cn-gal__track" data-cn-gal>{% for u in rasmlar %}<img src="{{ u | e }}" alt="{{ t.nomi | e }}" width="480" height="480"{% if not loop.first %} loading="lazy"{% endif %} decoding="async">{% endfor %}</div>
+		<div class="cn-gal__track" data-cn-gal tabindex="0" role="group" aria-roledescription="galereya" aria-label="{{ t.nomi | e }} — rasmlar">{% for u in rasmlar %}<img src="{{ u | e }}" alt="{{ t.nomi | e }} — rasm {{ loop.index }}/{{ loop.length }}" width="480" height="480"{% if not loop.first %} loading="lazy"{% endif %} decoding="async">{% endfor %}</div>
 		<button type="button" class="cn-gal__nav cn-gal__nav--prev" data-cn-step="-1" aria-label="Oldingi rasm"><svg aria-hidden="true"><use href="#i-back"/></svg></button>
 		<button type="button" class="cn-gal__nav cn-gal__nav--next" data-cn-step="1" aria-label="Keyingi rasm"><svg aria-hidden="true"><use href="#i-back"/></svg></button>
+		<span class="cn-gal__sr" role="status" aria-live="polite" data-cn-count>1/{{ rasmlar | length }}</span>
 		<div class="cn-gal__dots" aria-hidden="true">{% for u in rasmlar %}<span data-cn-dot{% if loop.first %} class="is-active"{% endif %}></span>{% endfor %}</div>
 		{%- elif rasmlar -%}<img src="{{ rasmlar[0] | e }}" alt="{{ t.nomi | e }}" width="480" height="480" loading="lazy" decoding="async">
 		{%- else -%}<svg aria-hidden="true"><use href="#i-image"/></svg>{%- endif -%}

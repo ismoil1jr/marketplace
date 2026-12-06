@@ -45,7 +45,13 @@ class CoinRasmlarCase(UnitTestCase):
 		self.assertIn('aria-label="Keyingi rasm"', out)
 		self.assertEqual(out.count("data-cn-dot"), 3)
 		self.assertIn("cn-price", out)
-		self.assertEqual(out.count('alt="Sovg&#39;a"') + out.count('alt="Sovg&#x27;a"') + out.count("alt=\"Sovg'a\""), 3)
+		# har rasmga o'z alt'i «<nomi> — rasm i/n»; ko'rinmas jonli hisoblagich; lenta klaviatura bilan fokuslanadi
+		for i in (1, 2, 3):
+			self.assertIn(f'rasm {i}/3"', out)
+		self.assertIn("data-cn-count", out)
+		self.assertIn('aria-live="polite"', out)
+		self.assertIn('tabindex="0"', out)
+		self.assertNotIn("data-cn-gal", card(["/files/a.png"]))
 
 	def test_card_single_image_has_no_controls(self):
 		out = card(["/files/a.png"])
