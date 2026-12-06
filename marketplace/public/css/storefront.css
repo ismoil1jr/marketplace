@@ -1391,6 +1391,18 @@ html.sf-noscroll, html.sf-noscroll body { overflow: hidden; }
 /* Buyurtmalarni baholash: tovar kartalari, yulduzlar, izoh formasi */
 .pf-rate { margin: 0; color: var(--muted); line-height: 1.45; }
 .pf-rate b { color: var(--ink); font-variant-numeric: tabular-nums; }
+/* Sharh yuborilgach: rahmat kartasi */
+.rv-thanks { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; border-color: color-mix(in srgb, var(--ok) 35%, var(--line)); background: color-mix(in srgb, var(--ok) 8%, var(--surface)); }
+.rv-thanks[hidden] { display: none; }
+.rv-thanks.is-in { animation: gl-step-in .3s var(--pf-ease) both; }
+.rv-thanks__icon { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--ok); color: #fff; }
+.rv-thanks__icon svg { width: 22px; height: 22px; }
+.rv-thanks__text { min-width: 0; flex: 1; }
+.rv-thanks__text h2 { margin: 0 0 2px; font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+.rv-thanks__text p { margin: 0; color: var(--muted); line-height: 1.4; }
+.rv-thanks__close { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; color: var(--muted); }
+.rv-thanks__close:hover { background: rgb(0 0 0 / .05); }
+.rv-thanks__close svg { width: 18px; height: 18px; }
 .rv-list { display: grid; gap: 12px; }
 .rv-list .pf-card + .pf-card { margin-top: 0; }
 .rv-list:empty { display: none; }

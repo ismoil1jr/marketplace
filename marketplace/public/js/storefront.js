@@ -1796,6 +1796,20 @@
 			}
 		};
 
+		// Rahmat kartasi: yangi sharh va tahrirdan keyin (har ikki tabda ko'rinadi)
+		const thanks = $("[data-rv-thanks]", root);
+		let thanksTimer;
+		const thank = (edited) => {
+			if (!thanks) return;
+			$("[data-rv-thanks-title]", thanks).textContent = "Rahmat, hurmatli mijoz!";
+			$("[data-rv-thanks-text]", thanks).textContent = edited ? "Izohingiz yangilandi." : "Izohingiz biz uchun juda muhim va qadrli.";
+			thanks.hidden = false;
+			thanks.classList.remove("is-in"); void thanks.offsetWidth; thanks.classList.add("is-in");
+			clearTimeout(thanksTimer);
+			thanksTimer = setTimeout(() => { thanks.hidden = true; }, 12000);
+		};
+		$("[data-rv-thanks-close]", root)?.addEventListener("click", () => { thanks.hidden = true; });
+
 		const setStars = (el, n) => $$("svg", el).forEach((s, i) => s.classList.toggle("is-on", i < n));
 		const editLabel = (card) => {
 			const left = Number(card.dataset.left);
@@ -1871,6 +1885,7 @@
 				$("[data-rv-stars]", card).setAttribute("aria-label", `${baho} yulduz`);
 				editLabel(card);
 				close(true);
+				thank(true);
 			});
 			const open = () => {
 				f.reset(Number(card.dataset.baho), $('[data-f="matn"]', card).textContent);
@@ -1902,6 +1917,7 @@
 				lists.done.prepend(done);
 				card.remove();
 				sync();
+				thank(false);
 			});
 		});
 		sync();
