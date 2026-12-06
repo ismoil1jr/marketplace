@@ -75,6 +75,7 @@ def sms_code(shop, phone, captcha, purpose="login", path="", oferta=0):
 @rate_limit(limit=40, seconds=600)
 def sms_login(shop, phone, code, rid, oferta=0):
 	"""Kod to'g'ri — sessiya ochiladi (cookie shu javob bilan ketadi). need_name — yangi mijoz ismini yozadi."""
+	phone_login.check_oferta("login", oferta)  # har bir saytga kirishda rozilik vaqti yoziladi
 	return phone_login.login(phone, code, rid, shop=storefront.get_shop(shop).name, oferta=cint(oferta))
 
 
