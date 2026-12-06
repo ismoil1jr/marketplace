@@ -409,10 +409,11 @@ class CoinShopCase(UnitTestCase):
 		doc.coin = 9999
 		with self.assertRaises(frappe.PermissionError):
 			doc.save()
+		# Holatni o'zgartira oladi (bekor qilish; «Bajarildi» esa faqat buyurtma yetkazilganda — test_coin_review_fix)
 		doc = frappe.get_doc("Coin Buyurtma", b.name)
-		doc.holat = "Bajarildi"
+		doc.holat = "Bekor"
 		doc.save()
-		self.assertEqual(frappe.db.get_value("Coin Buyurtma", b.name, "holat"), "Bajarildi")
+		self.assertEqual(frappe.db.get_value("Coin Buyurtma", b.name, "holat"), "Bekor")
 
 	def test_coin_tovar_price_positive(self):
 		with self.assertRaises(frappe.ValidationError):

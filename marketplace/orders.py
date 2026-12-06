@@ -643,7 +643,8 @@ def _notify_coin_order(so):
 def coin_order_sync(doc, method=None):
 	"""Sales Order on_change (db_set ham, bekor qilish ham, yetkazish ham shu yerdan o'tadi): coin buyurtmasi
 	bekor bo'lsa (docstatus 2 yoki to'lov holati «Bekor») — Coin Buyurtma «Bekor» (coin o'sha yerda bir marta
-	qaytadi), topshirilsa — «Bajarildi». Coin Buyurtma tomonidan bekor qilinayotgan bo'lsa — qaytib kelmaydi."""
+	qaytadi), topshirilsa — «Bajarildi», yetkazish (Delivery Note) bekor qilinsa — yana «Yangi». Coin Buyurtma
+	tomonidan bekor qilinayotgan bo'lsa — qaytib kelmaydi."""
 	name = doc.get("coin_buyurtma")
 	if not name or doc.flags.get("from_coin_buyurtma"):
 		return
@@ -651,6 +652,8 @@ def coin_order_sync(doc, method=None):
 		holat = "Bekor"
 	elif doc.docstatus == 1 and (flt(doc.get("per_delivered")) >= 100 or doc.get("status") == "Completed"):
 		holat = "Bajarildi"
+	elif doc.docstatus == 1 and frappe.db.get_value("Coin Buyurtma", name, "holat") == "Bajarildi":
+		holat = "Yangi"  # yetkazilmagan (Delivery Note bekor qilingan) — qulfsiz tekshiruv: odatda bu yerga kelinmaydi
 	else:
 		return
 	row = frappe.db.sql("select holat, sales_order, shop from `tabCoin Buyurtma` where name=%s for update", (name,), as_dict=True)

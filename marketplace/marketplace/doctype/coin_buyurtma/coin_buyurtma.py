@@ -9,8 +9,9 @@ from marketplace.permissions import is_admin
 class CoinBuyurtma(Document):
 	"""Mijozning coin bilan olgan tovari. Yaratish — faqat coin.sotib_ol(); menejer faqat holatni o'zgartiradi.
 	Har biriga buyurtma (Sales Order, «Coin bilan olingan») bog'langan: biri bekor bo'lsa ikkinchisi ham bekor bo'ladi,
-	buyurtma topshirilsa bu «Bajarildi» bo'ladi (orders.coin_order_sync). Coin bir marta qaytadi. Topshirilgan
-	(«Bajarildi») sovg'ani bekor qilish — faqat admin."""
+	buyurtma topshirilsa bu «Bajarildi» bo'ladi, yetkazish bekor qilinsa — yana «Yangi» (orders.coin_order_sync); buyurtma
+	bog'langan bo'lsa, «Bajarildi» qo'lda qo'yilmaydi va olib tashlanmaydi (admin bundan mustasno). Coin bir marta qaytadi.
+	Topshirilgan sovg'ani (buyurtma yetkazilgan) bekor qilish — faqat admin."""
 
 	def validate(self):
 		before = self.get_doc_before_save()
@@ -23,6 +24,22 @@ class CoinBuyurtma(Document):
 					frappe.throw(_("Coin buyurtmada faqat holatni o‘zgartirish mumkin"), frappe.PermissionError)
 		if before.holat == "Bekor" and self.holat != "Bekor":
 			frappe.throw(_("Bekor qilingan buyurtmani qayta ochib bo‘lmaydi"))
+		# «Bajarildi» — buyurtmaning yetkazilishi (Delivery Note) natijasi: qo'lda qo'yilsa, buyurtma yetkazilmagan bo'lib
+		# qolar (ombor va kuryer ro'yxati), keyin esa do'kon xodimi uni bekor qila olmas edi
+		if (
+			self.sales_order
+			and "Bajarildi" in (before.holat, self.holat)
+			and before.holat != self.holat
+			and self.holat != "Bekor"
+			and not self.flags.from_sales_order
+			and not is_admin(frappe.session.user)
+		):
+			frappe.throw(
+				_("Holat buyurtma yetkazilganda avtomatik o‘zgaradi: buyurtmani ({0}) «Mijozga topshirildi» qiling").format(
+					self.sales_order
+				),
+				title=_("Holat"),
+			)
 		if before.holat != "Bekor" and self.holat == "Bekor":
 			self._validate_cancel(before)
 
@@ -32,7 +49,8 @@ class CoinBuyurtma(Document):
 			if self.sales_order
 			else None
 		)
-		delivered = before.holat == "Bajarildi" or bool(so and so.docstatus == 1 and flt(so.per_delivered) >= 100)
+		# Topshirilganmi — bog'langan buyurtmaning o'zidan (yetkazish foizi); buyurtmasiz eski yozuvda — holatdan
+		delivered = bool(so.docstatus == 1 and flt(so.per_delivered) >= 100) if so else before.holat == "Bajarildi"
 		# Sovg'a mijozga berilgan — coin'ni qaytarish (bekor qilish) faqat platforma admini qarori
 		if delivered and not is_admin(frappe.session.user):
 			frappe.throw(

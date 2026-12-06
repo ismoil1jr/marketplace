@@ -98,3 +98,100 @@ class CoinGuruhCase(UnitTestCase):
 		group = coin_ombor.coin_group(self.a)
 		with self.assertRaisesRegex(frappe.ValidationError, "coin sovg‘alari uchun"):
 			make_item("t4-i1-oddiy-coin-guruhda", group, self.a)
+
+
+class CoinHolatCase(UnitTestCase):
+	"""I2: buyurtma bog'langan Coin Buyurtma'da «Bajarildi» faqat buyurtma yetkazilganda (orders.coin_order_sync) —
+	qo'lda emas; yetkazish (Delivery Note) bekor qilinsa — yana «Yangi»; «topshirilgan»mi — buyurtmaning o'zidan."""
+
+	def setUp(self):
+		shops = frappe.get_all("Shop", filters={"warehouse": ["is", "set"]}, pluck="name", order_by="creation", limit=1)
+		if not shops:
+			self.skipTest("Ombori bor do'kon yo'q")
+		self.shop = shops[0]
+		self.patches = [patch("marketplace.sotuv.murojaat._notify"), patch("marketplace.orders._notify_coin_order")]
+		for p in self.patches:
+			p.start()
+
+	def tearDown(self):
+		for p in self.patches:
+			p.stop()
+		frappe.set_user("Administrator")
+		frappe.db.rollback()
+
+	def _buy(self, phone):
+		from marketplace import coin
+		from marketplace.tests.test_coin import make_customer_member
+
+		m, cust = make_customer_member(self.shop, phone, coin=30)
+		r = coin.sotib_ol(cust, self.shop, make_coin_tovar(self.shop, coin=30))
+		return m, r["buyurtma"], r["order"]
+
+	def _seller(self):
+		from marketplace.tests.test_coin_order import make_user
+
+		email = "t4.i2.ega@example.com"
+		if frappe.db.exists("Shop Member", {"parent": self.shop, "user": email}):
+			return email
+		return make_user(self.shop, email, "Shop Seller", "Ega")
+
+	def _refunds(self, m):
+		return frappe.db.count("Coin Harakati", {"sayt_mijozi": m, "turi": "Qaytarildi"})
+
+	def _set_holat(self, cb, holat):
+		doc = frappe.get_doc("Coin Buyurtma", cb)
+		doc.holat = holat
+		doc.save()
+
+	def test_shop_user_cannot_set_bajarildi_by_hand(self):
+		from marketplace import seller_desk
+
+		_m, cb, so = self._buy("+998900000861")
+		frappe.set_user(self._seller())
+		with self.assertRaisesRegex(frappe.ValidationError, "Holat buyurtma yetkazilganda avtomatik o‘zgaradi"):
+			self._set_holat(cb, "Bajarildi")
+		frappe.set_user("Administrator")
+		self.assertEqual(frappe.db.get_value("Coin Buyurtma", cb, "holat"), "Yangi")
+		# Yetkazilgandan keyin — «Bajarildi» o'zi; qo'lda «Yangi»ga ham qaytarilmaydi
+		seller_desk.mark_delivered(so)
+		self.assertEqual(frappe.db.get_value("Coin Buyurtma", cb, "holat"), "Bajarildi")
+		frappe.set_user(self._seller())
+		with self.assertRaisesRegex(frappe.ValidationError, "Holat buyurtma yetkazilganda avtomatik o‘zgaradi"):
+			self._set_holat(cb, "Yangi")
+
+	def test_shop_user_can_cancel_undelivered_order_marked_bajarildi_earlier(self):
+		"""Eski yozuv: «Bajarildi» qo'lda qo'yilgan, buyurtma esa yetkazilmagan — do'kon xodimi bekor qila oladi."""
+		m, cb, so = self._buy("+998900000862")
+		frappe.db.set_value("Coin Buyurtma", cb, "holat", "Bajarildi", update_modified=False)
+		frappe.set_user(self._seller())
+		self._set_holat(cb, "Bekor")
+		frappe.set_user("Administrator")
+		self.assertEqual(self._refunds(m), 1)
+		self.assertEqual(frappe.db.get_value("Sales Order", so, "docstatus"), 2)
+
+	def test_cancelled_delivery_returns_coin_buyurtma_to_yangi(self):
+		from marketplace import seller_desk
+
+		m, cb, so = self._buy("+998900000863")
+		dn = seller_desk.mark_delivered(so)
+		self.assertEqual(frappe.db.get_value("Coin Buyurtma", cb, "holat"), "Bajarildi")
+		frappe.get_doc("Delivery Note", dn).cancel()
+		self.assertEqual(frappe.db.get_value("Coin Buyurtma", cb, "holat"), "Yangi")
+		# Endi topshirilmagan — do'kon xodimi bekor qila oladi
+		frappe.set_user(self._seller())
+		self._set_holat(cb, "Bekor")
+		frappe.set_user("Administrator")
+		self.assertEqual(self._refunds(m), 1)
+
+	def test_delivered_order_still_admin_only_cancel(self):
+		from marketplace import seller_desk
+
+		m, cb, so = self._buy("+998900000864")
+		seller_desk.mark_delivered(so)
+		frappe.set_user(self._seller())
+		with self.assertRaises(frappe.PermissionError):
+			self._set_holat(cb, "Bekor")
+		frappe.set_user("Administrator")
+		self.assertEqual(self._refunds(m), 0)
+		self._set_holat(cb, "Bekor")
+		self.assertEqual(self._refunds(m), 1)
