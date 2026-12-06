@@ -809,6 +809,7 @@
 	// Majburiy tovar (masalan, o'qiydigan ruchka) olinmagan: savatda ogohlantirish, "To'lovga o'tish" yopiq.
 	// Kirgandan keyin savat qayta tekshiriladi — mijoz uni avval olgan bo'lishi mumkin
 	let mustBlock = false;
+	let checkoutMe; // kirgan mijoz (undefined — hali bilinmaydi); «To'lovga o'tish» holati shu va mustBlock'dan hisoblanadi
 	let reloadCart = () => {};
 	let flushRemovals = () => {};
 
@@ -833,18 +834,24 @@
 		else if (el.dataset.orderState === "cancelled") store.set(PENDING_KEY, null);
 	}
 
+	// «To'lovga o'tish» tugmasi va izoh: har safar (savat, majburiy tovar yoki kirish o'zgarganda) qayta hisoblanadi
+	function syncCheckout() {
+		const btn = $("[data-checkout-btn]"), hint = $("[data-checkout-hint]");
+		if (!btn || !hint) return;
+		if (btn.dataset.busy) return; // buyurtma yaratilmoqda
+		const ok = !!checkoutMe && !mustBlock;
+		btn.disabled = !ok;
+		hint.hidden = ok;
+		hint.textContent = mustBlock ? "Avval majburiy tovarni savatga qo‘shing" : "Avval telefon raqamingizni tasdiqlang";
+	}
+
 	function renderMust(m) {
 		const box = $("[data-must]");
 		if (!box) return;
 		mustBlock = !!(m && m.required);
 		box.hidden = !mustBlock;
-		const btn = $("[data-checkout-btn]"), hint = $("[data-checkout-hint]");
-		if (btn && mustBlock) {
-			btn.disabled = true;
-			hint.hidden = false;
-			hint.textContent = "Avval majburiy tovarni savatga qo‘shing";
-		}
-		if (!mustBlock) return;
+		syncCheckout();
+		if (!mustBlock) { box.textContent = ""; return; }
 		const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 		const card = (i) => `
 			<div class="sf-must__item">
@@ -880,7 +887,10 @@
 
 		const pendingBox = $("[data-cart-pending]");
 
+		let loadSeq = 0;
 		async function load() {
+			const seq = ++loadSeq;
+			const sent = JSON.stringify(cart.all());
 			const lines = Object.entries(cart.all()).map(([code, qty]) => ({ code, qty }));
 			if (!lines.length) return render({ lines: [], total: 0 });
 			const p = store.get(PENDING_KEY, null);
@@ -890,6 +900,9 @@
 				const res = await fetch(url, { headers: { Accept: "application/json" } });
 				if (!res.ok) throw new Error(res.status);
 				const data = (await res.json()).message;
+				if (seq !== loadSeq) return; // yangiroq so'rov ketgan: eski javob holatni buzmasin
+				// So'rov ketgach savat o'zgargan (boshqa oynada ham): eski javob savatni qayta yozib yubormasin
+				if (JSON.stringify(cart.all()) !== sent) return load();
 				// Buyurtma boshqa sahifada yakunlangan (masalan, Payme ilovasida to'langan) — o'sha tovarlar savatdan olinadi
 				if (data.pending?.state === "done") { settleOrder(p); toast("Buyurtmangiz qabul qilingan"); return load(); }
 				if (data.pending && data.pending.state !== "pending") store.set(PENDING_KEY, null);
@@ -1045,6 +1058,8 @@
 		window.addEventListener("pageshow", (e) => e.persisted && location.reload());
 
 		reloadCart = load;
+		// Majburiy tovar boshqa oynada (masalan, tovar sahifasidan) qo'shilsa ham savat jonli yangilanadi
+		window.addEventListener("storage", (e) => { if (e.key === CART_KEY) load(); });
 		load();
 	}
 
@@ -1390,9 +1405,8 @@
 
 		let wasIn = null;
 		const setUser = initAuth(form, (me) => {
-			btn.disabled = !me || mustBlock;
-			hint.hidden = !!me && !mustBlock;
-			hint.textContent = mustBlock ? "Avval majburiy tovarni savatga qo‘shing" : "Avval telefon raqamingizni tasdiqlang";
+			checkoutMe = me;
+			syncCheckout();
 			// Kirdi: majburiy tovarni avval olganmi — savat qayta tekshiriladi
 			if (me && wasIn === false) reloadCart();
 			wasIn = !!me;
@@ -1423,6 +1437,7 @@
 				return toast("Yetkazib berish manzilini yozing");
 			}
 			btn.disabled = true;
+			btn.dataset.busy = "1";
 			btn.textContent = "Buyurtma yaratilmoqda…";
 			try {
 				flushRemovals();
@@ -1433,8 +1448,10 @@
 				location.href = withPreview(r.url);
 			} catch (e) {
 				toast(e.message);
-				btn.disabled = false;
+				delete btn.dataset.busy;
 				btn.textContent = "To‘lovga o‘tish";
+				syncCheckout();
+				reloadCart(); // server rad etgan bo'lsa (masalan, majburiy tovar) — holat yangilanadi
 			}
 		});
 
