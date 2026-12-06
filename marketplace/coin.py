@@ -92,10 +92,8 @@ def yangi_mijozmi(shop, phone):
 	d9 = _digits(phone)[-9:]
 	if not d9:
 		return True
-	if frappe.db.sql(
-		"select 1 from `tabSayt Mijozi` where shop=%s and right(regexp_replace(phone, '[^0-9]', ''), 9)=%s limit 1",
-		(shop, d9),
-	):
+	# Sayt Mijozi.phone ilovada har doim +998XXXXXXXXX ko'rinishida saqlanadi — indeksli aniq qidiruv
+	if frappe.db.exists("Sayt Mijozi", {"shop": shop, "phone": "+998" + d9}):
 		return False
 	known = frappe.db.sql(
 		"""select 1 from `tabSales Order` so

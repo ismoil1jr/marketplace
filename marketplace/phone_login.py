@@ -231,28 +231,40 @@ def login(phone, code, rid, shop=None, oferta=False):
 		# Do'kon «Doimiy mijoz» anketasida ismini yozgan bo'lsa — o'sha ism, bo'lmasa keyin o'zi yozadi
 		customer = customers.get_or_create_customer(phone, "", "", shop=shop)
 	customers.start_session(customer, phone)
+	kod = _ref_kod(shop)
 	yangi = None
-	if shop:
+	if kod:  # tanishlikni tekshirish og'ir so'rov — faqat referal cookie'si bo'lsa
 		try:
 			yangi = coin.yangi_mijozmi(shop, phone)
 		except Exception:
 			frappe.log_error(title="Referal")
 	_remember(shop, customer, phone, oferta=oferta)
-	_settle_referal(shop, phone, yangi)
+	_settle_referal(shop, phone, yangi, kod)
 	return me(customer)
 
 
-def _settle_referal(shop, phone, yangi):
-	"""Cookie'dagi referal kodni hisoblaydi. Kirishni hech qachon buzmaydi. Cookie faqat kod yaroqsiz yoki
-	egasi shu do'konniki bo'lsa o'chadi — boshqa do'kon kodi ishlatilmay turaveradi."""
+def _ref_kod(shop):
+	"""Cookie'dagi sintaksis jihatdan to'g'ri referal kod (yo'q bo'lsa — None)."""
 	if not shop:
-		return
+		return None
 	try:
 		kod = frappe.request.cookies.get(coin.REF_COOKIE) if frappe.request else None
-		if not kod:
+	except Exception:
+		return None
+	return kod if kod and coin.KOD_RE.match(kod) else None
+
+
+def _settle_referal(shop, phone, yangi, kod):
+	"""Cookie'dagi referal kodni hisoblaydi. Kirishni hech qachon buzmaydi. Cookie faqat kod yaroqsiz yoki
+	egasi shu do'konniki bo'lsa o'chadi — boshqa do'kon kodi ishlatilmay turaveradi."""
+	try:
+		raw = frappe.request.cookies.get(coin.REF_COOKIE) if shop and frappe.request else None
+		if not raw:
 			return
 		egasi_dokoni = coin.kod_dokoni(kod)
-		if egasi_dokoni == shop and yangi is not None:
+		if egasi_dokoni == shop:
+			if yangi is None:  # tanishlikni aniqlab bo'lmadi — kod keyingi kirishga qoladi
+				return
 			coin.referal(shop, phone, yangi, kod)
 		if egasi_dokoni is None or egasi_dokoni == shop:
 			frappe.local.cookie_manager.delete_cookie(coin.REF_COOKIE)

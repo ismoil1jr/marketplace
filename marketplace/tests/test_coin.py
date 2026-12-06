@@ -268,6 +268,28 @@ class ReferalLoginCase(PhoneLoginCase):
 		frappe.local.cookie_manager.delete_cookie.assert_any_call("mp_ref")
 
 	def test_login_survives_referral_error(self):
-		with patch("marketplace.coin.referal", side_effect=Exception("boom")), patch("frappe.log_error"):
-			out = self._login("+998900000214", "ABCD2345")
+		owner = make_sayt_mijozi(self.shop, "+998900000221")
+		kod = coin.ensure_kod(owner)
+		with patch("marketplace.coin.referal", side_effect=Exception("boom")) as ref, patch("frappe.log_error") as log:
+			out = self._login("+998900000214", kod)
+		ref.assert_called_once()
+		log.assert_called()
 		self.assertIn("phone_masked", out)
+
+	def test_login_survives_yangi_error_and_keeps_cookie(self):
+		owner = make_sayt_mijozi(self.shop, "+998900000222")
+		kod = coin.ensure_kod(owner)
+		with patch("marketplace.coin.yangi_mijozmi", side_effect=Exception("boom")) as yn, patch("frappe.log_error") as log:
+			out = self._login("+998900000223", kod)
+		yn.assert_called_once()
+		log.assert_called()
+		self.assertIn("phone_masked", out)
+		self.assertEqual(frappe.db.get_value("Sayt Mijozi", owner, "coin"), 0)
+		for c in frappe.local.cookie_manager.delete_cookie.call_args_list:
+			self.assertNotEqual(c.args[0], "mp_ref")
+
+	def test_login_skips_yangi_check_without_valid_cookie(self):
+		for i, kod in enumerate((None, "<script>", "abcdefgh", "A" * 200)):
+			with patch("marketplace.coin.yangi_mijozmi") as yn:
+				self._login(f"+99890000023{i}", kod)
+			yn.assert_not_called()
