@@ -104,10 +104,11 @@ def _order(shop, p):
 	so = frappe.db.get_value(
 		"Sales Order",
 		{"name": p.merchant_trans_id, "shop": shop.name},
-		["name", "grand_total", "docstatus", "payment_status"],
+		["name", "grand_total", "docstatus", "payment_status", "payment_method"],
 		as_dict=True,
 	)
-	if not so or so.docstatus != 1:
+	# Coin bilan olingan buyurtma pul bilan to'lanmaydi — Click uchun bunday buyurtma yo'q
+	if not so or so.docstatus != 1 or so.payment_method == "Coin":
 		raise ClickError(-5)
 	if so.payment_status == "To'langan":
 		raise ClickError(-4)

@@ -508,10 +508,10 @@ def get_leads(view: str = "yangi", q: str | None = None, dan: str | None = None,
 	                                group_by="holat", as_list=True))
 	counts.update({v: by_status.get(holat, 0) for v, holat in STATUS_VIEWS.items()})
 	# Rejim almashtirgichida "Buyurtmalar · N yangi" (murojaatlar rejimida ham ko'rinib tursin)
-	from marketplace.sotuv.api import _filters as _order_filters
+	from marketplace.sotuv.api import _view_count as _order_view_count  # coin buyurtmalar ham (sotuv/api._coin_filters)
 
 	return {"shop": shop, "shop_name": frappe.db.get_value("Shop", shop, "shop_name"), "rows": rows, "counts": counts,
-	        "order_new": frappe.db.count("Sales Order", _order_filters("yangi", shop)), "must": _has_must(shop),
+	        "order_new": _order_view_count("yangi", shop), "must": _has_must(shop),
 	        "unknown_calls": _unknown_calls(shop)}
 
 

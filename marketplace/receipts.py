@@ -20,6 +20,9 @@ def receipt_pdf(name, customer):
 	from weasyprint import HTML
 
 	so = orders.get_order_for_customer(name, customer)
+	if so.payment_method == orders.COIN:
+		# Coin bilan olingan sovg'a — pul to'lanmagan, to'lov cheki (0 so'm) chiqarilmaydi
+		frappe.throw(_("Coin bilan olingan sovg‘a uchun to‘lov cheki yo‘q"))
 	if so.payment_status != PAID:
 		frappe.throw(_("Chek to‘lov qilingandan keyin chiqadi"))
 	html = frappe.render_template("marketplace/templates/storefront/receipt_pdf.html", _context(so))

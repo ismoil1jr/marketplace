@@ -57,6 +57,46 @@ def _filters(view, shop):
 	return {**base, "docstatus": ["in", [1, 2]]}
 
 
+COIN = "Coin"
+
+
+def _coin_filters(view, shop):
+	"""Coin bilan olingan buyurtma to'langan (coin bilan), lekin menejer mijoz bilan gaplashib manzil va yetkazishni
+	aniqlashtirmaguncha (natija yozilmaguncha) «Yangi»da turadi; qayta qo'ng'iroq sanasi qo'yilsa — «Bugun»da ham."""
+	base = {"shop": shop, "payment_method": COIN, "payment_status": ["!=", CANCELLED]}
+	if view == "yangi":
+		return {**base, "docstatus": 1, "per_delivered": ["<", 100], "mp_aloqa_natija": ["is", "not set"]}
+	if view == "bugun":
+		return {**base, "docstatus": 1, "mp_keyingi_qongiroq": ["between", ["2000-01-01", today()]]}
+	return None
+
+
+def _view_rows(view, shop, or_filters=None, fields=None, limit=300):
+	"""Bo'lim ro'yxati: _filters va (bo'lsa) shu bo'limga tushadigan coin buyurtmalar, yangilari birinchi."""
+	fields = list(dict.fromkeys((fields or ["name"]) + ["name", "creation"]))
+	rows = frappe.get_all(
+		"Sales Order", filters=_filters(view, shop), or_filters=or_filters, fields=fields, order_by="creation desc",
+		limit_page_length=limit,
+	)
+	extra = _coin_filters(view, shop)
+	if extra:
+		seen = {r.name for r in rows}
+		rows += [
+			r for r in frappe.get_all(
+				"Sales Order", filters=extra, or_filters=or_filters, fields=fields, order_by="creation desc", limit_page_length=limit,
+			)
+			if r.name not in seen
+		]
+		rows.sort(key=lambda r: r.creation, reverse=True)
+	return rows[:limit]
+
+
+def _view_count(view, shop):
+	n = frappe.db.count("Sales Order", _filters(view, shop))
+	extra = _coin_filters(view, shop)
+	return n + (frappe.db.count("Sales Order", extra) if extra else 0)
+
+
 @frappe.whitelist()
 def get_orders(view: str = "tolanmagan", q: str | None = None):
 	"""Ro'yxat va har bir bo'lim soni. q — ism, telefon yoki buyurtma raqami bo'yicha."""
@@ -66,7 +106,7 @@ def get_orders(view: str = "tolanmagan", q: str | None = None):
 	fields = [
 		"name", "customer", "customer_name", "customer_phone", "grand_total", "transaction_date", "creation",
 		"payment_status", "payment_method", "mp_placed", "docstatus", "per_delivered", "delivery_method",
-		"mp_aloqa_natija", "mp_aloqa_kanal", "mp_aloqa_vaqt", "mp_keyingi_qongiroq",
+		"mp_aloqa_natija", "mp_aloqa_kanal", "mp_aloqa_vaqt", "mp_keyingi_qongiroq", "coin_miqdor",
 	]
 	or_filters = None
 	if (q or "").strip():
@@ -75,10 +115,7 @@ def get_orders(view: str = "tolanmagan", q: str | None = None):
 		or_filters = [["customer_name", "like", like], ["name", "like", like]]
 		if len(digits) >= 4:
 			or_filters.append(["customer_phone", "like", f"%{digits[-9:]}%"])
-	rows = frappe.get_all(
-		"Sales Order", filters=_filters(view, shop), or_filters=or_filters, fields=fields,
-		order_by="creation desc", limit_page_length=300,
-	)
+	rows = _view_rows(view, shop, or_filters=or_filters, fields=fields)
 	calls = {}
 	phones = list({"".join(ch for ch in (r.customer_phone or "") if ch.isdigit()) for r in rows} - {""})
 	if phones:
@@ -101,7 +138,7 @@ def get_orders(view: str = "tolanmagan", q: str | None = None):
 		r.state = _state(r)
 		note = notes.get(r.customer_phone)
 		r.last_note = note.izoh if note else None
-	counts = {v: frappe.db.count("Sales Order", _filters(v, shop)) for v in ("yangi", "tolanmagan", "bugun", "bekor", "hammasi")}
+	counts = {v: _view_count(v, shop) for v in ("yangi", "tolanmagan", "bugun", "bekor", "hammasi")}
 	return {
 		"shop": shop, "shop_name": frappe.db.get_value("Shop", shop, "shop_name"), "rows": rows, "counts": counts,
 		# Rejim almashtirgichida "Murojaatlar · N yangi"
@@ -120,6 +157,8 @@ def _has_must(shop):
 def _state(so):
 	if so.docstatus == 2 or so.payment_status == CANCELLED:
 		return "Bekor qilingan"
+	if so.get("payment_method") == COIN:
+		return "Coin bilan olingan"
 	if so.payment_status == PAID:
 		return "To'langan"
 	if not so.mp_placed:
@@ -152,7 +191,9 @@ def get_order(name: str):
 		it = info.get(i.item_code) or frappe._dict()
 		items.append(
 			{
-				"item_code": i.item_code, "name": bases.get(it.variant_of) or it.item_name or i.item_name,
+				# Coin sovg'asi: tovar — do'konning texnik «Coin sovg‘asi», nomi esa buyurtma qatorida («Termos (30 coin)»)
+				"item_code": i.item_code,
+				"name": i.item_name if so.get("coin_buyurtma") else bases.get(it.variant_of) or it.item_name or i.item_name,
 				"variant": labels.get(i.item_code) or "", "qty": flt(i.qty), "rate": flt(i.rate), "amount": flt(i.amount),
 				"image": it.image,
 			}
@@ -192,6 +233,7 @@ def get_order(name: str):
 	return {
 		"name": so.name, "customer_name": so.customer_name, "customer_phone": so.customer_phone,
 		"grand_total": flt(so.grand_total), "created": str(so.creation), "state": _state(so),
+		"coin_miqdor": cint(so.get("coin_miqdor")) if so.payment_method == COIN else 0, "coin_buyurtma": so.get("coin_buyurtma"),
 		"payment_method": so.payment_method, "delivery_method": so.get("delivery_method"),
 		"delivery_address": so.get("delivery_address"), "items": items, "calls": calls, "logs": logs, "unlinked": unlinked,
 		"can_cancel": _can_cancel(so), "mandatory": mandatory_info(shop, so.customer_phone, so),

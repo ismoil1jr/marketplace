@@ -14,7 +14,24 @@
 			const color = { "To'langan": "green", Kutilmoqda: "orange", Bekor: "red" }[value] || "gray";
 			return value ? `<span class="indicator-pill ${color}">${frappe.utils.escape_html(value)}</span>` : "";
 		},
+		// Coin bilan olingan sovg'a (orders.create_coin_order): summa 0 emas, «🪙 30 coin» — pul olinmaydi.
+		// «To'lov turi» ustunida — «Coin», «Holati»da — «🪙 Coin bilan olingan» (coin_indicator)
+		grand_total: (value, df, doc) =>
+			doc && doc.payment_method === "Coin" && cint(doc.coin_miqdor)
+				? `<span class="ellipsis" title="${__("Coin bilan olingan")}">🪙 ${cint(doc.coin_miqdor)} coin</span>`
+				: `<span class="ellipsis">${frappe.format(value, df, null, doc)}</span>`,
 	};
+	base.add_fields = [...(base.add_fields || []), "payment_method", "payment_status", "per_delivered", "coin_miqdor"];
+
+	// Holat belgisi: coin buyurtmada ERPNext'ning «To Deliver and Bill» o'rniga «Coin bilan olingan» (hamma uchun)
+	const coin_indicator = (doc) => {
+		if (doc.payment_method !== "Coin") return null;
+		if (doc.docstatus === 2 || doc.payment_status === "Bekor") return ["Bekor qilingan", "red", "payment_status,=,Bekor"];
+		if (flt(doc.per_delivered) >= 100) return ["Topshirildi · coin", "green", "per_delivered,>=,100"];
+		return [`🪙 ${__("Coin bilan olingan")}`, "yellow", "payment_method,=,Coin"];
+	};
+	const erp_indicator = base.get_indicator;
+	base.get_indicator = (doc) => coin_indicator(doc) || (erp_indicator ? erp_indicator(doc) : undefined);
 
 	const is_seller =
 		!!frappe.boot.marketplace_shop /* sotuvchi yoki do'kon panelidagi admin */;
@@ -27,6 +44,8 @@
 		// Kuryer: avval hali topshirilmaganlar (to'langan Click/Payme ham, naqd ham)
 		settings.filters = [["per_delivered", "<", 100]];
 		settings.get_indicator = (doc) => {
+			const coin = coin_indicator(doc);
+			if (coin) return coin;
 			if (doc.docstatus === 2 || doc.payment_status === "Bekor") return ["Bekor qilingan", "red", "payment_status,=,Bekor"];
 			if (doc.mp_cash_status === "Kuryerda") return ["Naqd menda", "orange", "mp_cash_status,=,Kuryerda"];
 			if (flt(doc.per_delivered) >= 100) return ["Topshirilgan", "green", "per_delivered,>=,100"];
@@ -49,9 +68,12 @@
 			);
 		});
 	};
-	// Avval to'lovi kutilayotganlar; boshqalarini "To'lov holati" filtrida tanlaydi
-	settings.filters = [["payment_status", "=", "Kutilmoqda"]];
+	// Avval hali yakunlanmagan buyurtmalar (to'lovi kutilayotganlar va to'langan/coin bilan olingan, lekin hali
+	// topshirilmaganlar — yon paneldagi «Buyurtmalar» bilan bir xil); boshqalarini "To'lov holati" filtrida tanlaydi
+	settings.filters = [["payment_status", "!=", "Bekor"], ["per_delivered", "<", 100]];
 	settings.get_indicator = (doc) => {
+		const coin = coin_indicator(doc);
+		if (coin) return coin;
 		if (doc.mp_cash_status === "Kuryerda") return ["Naqd kuryerda", "orange", "mp_cash_status,=,Kuryerda"];
 		if (doc.docstatus === 2 || doc.payment_status === "Bekor") return ["Bekor qilingan", "red", "payment_status,=,Bekor"];
 		if (doc.payment_status === "To'langan")

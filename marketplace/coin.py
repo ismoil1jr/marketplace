@@ -156,8 +156,12 @@ def havola(sayt_mijozi):
 
 
 def sotib_ol(customer, shop, coin_tovar):
-	"""Mijoz coin bilan tovar oladi: coin darhol yechiladi, Coin Buyurtma + menejerga Murojaat yaratiladi.
-	Tekshiruvlar hech narsa yaratishdan OLDIN (qator qulflangan holda). {"buyurtma": nom, "qoldiq": int}"""
+	"""Mijoz coin bilan tovar oladi: coin darhol yechiladi, Coin Buyurtma, unga bog'langan buyurtma (Sales Order —
+	Desk «Buyurtmalar»da va mijozning «Aktiv» tabida «Coin bilan olingan») va menejerga Murojaat yaratiladi.
+	Tekshiruvlar hech narsa yaratishdan OLDIN (qator qulflangan holda); buyurtma yaratilmasa — hech narsa yozilmaydi,
+	coin yechilmaydi. {"buyurtma": nom, "qoldiq": int, "order": Sales Order, "url": buyurtma sahifasi}"""
+	from marketplace import orders
+
 	m = frappe.db.get_value("Sayt Mijozi", {"shop": shop, "customer": customer}, ["name", "phone", "full_name"], as_dict=True)
 	if not m:
 		frappe.throw(_("Avval saytga kiring"))
@@ -172,26 +176,35 @@ def sotib_ol(customer, shop, coin_tovar):
 	if balans < narx:
 		frappe.throw(_("Coin yetarli emas"))
 	ism = m.full_name or frappe.db.get_value("Customer", customer, "customer_name") or m.phone
-	b = frappe.get_doc(
-		{
-			"doctype": "Coin Buyurtma", "shop": shop, "sayt_mijozi": m.name, "mijoz_ismi": ism, "telefon": m.phone,
-			"coin_tovar": tovar.name, "tovar_nomi": tovar.nomi, "coin": narx, "holat": "Yangi",
-		}
-	).insert(ignore_permissions=True)
-	harakat(m.name, -narx, "Xarid", coin_buyurtma=b.name, izoh=tovar.nomi)
-	# To'g'ridan-to'g'ri yaratamiz (save_lead emas): ochiq lid dedup'i bu so'rovni yutib yubormasin
-	lead = frappe.get_doc(
-		{
-			"doctype": "Murojaat", "shop": shop, "telefon": m.phone, "ism": ism, "manba": "Coin", "holat": "Yangi",
-			"tovar_nomi": tovar.nomi,
-			"izoh": f"Coin bilan: {tovar.nomi} ({narx} coin) · {b.name}",
-		}
-	).insert(ignore_permissions=True)
-	frappe.db.set_value("Coin Buyurtma", b.name, "murojaat", lead.name, update_modified=False)
+	# Hammasi birga yoziladi yoki hech biri: buyurtma (ERPNext) xato bersa — Coin Buyurtma ham, coin yechilishi ham yo'q
+	frappe.db.savepoint("coin_sotib_ol")
+	try:
+		b = frappe.get_doc(
+			{
+				"doctype": "Coin Buyurtma", "shop": shop, "sayt_mijozi": m.name, "mijoz_ismi": ism, "telefon": m.phone,
+				"coin_tovar": tovar.name, "tovar_nomi": tovar.nomi, "coin": narx, "holat": "Yangi",
+			}
+		).insert(ignore_permissions=True)
+		so = orders.create_coin_order(shop, customer, m.phone, tovar.nomi, narx, b.name)
+		frappe.db.set_value("Coin Buyurtma", b.name, "sales_order", so.name, update_modified=False)
+		harakat(m.name, -narx, "Xarid", coin_buyurtma=b.name, izoh=tovar.nomi)
+		# To'g'ridan-to'g'ri yaratamiz (save_lead emas): ochiq lid dedup'i bu so'rovni yutib yubormasin
+		lead = frappe.get_doc(
+			{
+				"doctype": "Murojaat", "shop": shop, "telefon": m.phone, "ism": ism, "manba": "Coin", "holat": "Yangi",
+				"tovar_nomi": tovar.nomi, "buyurtma": so.name,
+				"izoh": f"Coin bilan: {tovar.nomi} ({narx} coin) · {b.name} · buyurtma {so.name}",
+			}
+		).insert(ignore_permissions=True)
+		frappe.db.set_value("Coin Buyurtma", b.name, "murojaat", lead.name, update_modified=False)
+	except Exception:
+		frappe.db.rollback(save_point="coin_sotib_ol")
+		raise
 	from marketplace.sotuv import murojaat
 
+	orders._notify_coin_order(so)
 	murojaat._notify(lead)
-	return {"buyurtma": b.name, "qoldiq": balans - narx}
+	return {"buyurtma": b.name, "qoldiq": balans - narx, "order": so.name, "url": f"/s/{quote(shop)}/buyurtma/{so.name}"}
 
 
 # ---------------- Mijoz sahifasi ----------------

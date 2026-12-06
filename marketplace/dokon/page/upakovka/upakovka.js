@@ -33,9 +33,14 @@ class Upakovka {
 	}
 
 	method(o) {
-		return o.delivery_method === "Kuryer"
+		return (o.delivery_method === "Kuryer"
 			? `🚚 ${__("Kuryer")}${o.courier ? ` · ${frappe.utils.escape_html(o.courier)}` : ""}`
-			: `🏬 ${__("Mijoz o‘zi olib ketadi")}`;
+			: `🏬 ${__("Mijoz o‘zi olib ketadi")}`) + this.coin(o);
+	}
+
+	// Coin bilan olingan sovg'a (upakovka.py: coin) — pul olinmaydi, upakovkachi ham bilsin
+	coin(o) {
+		return cint(o.coin) ? ` · <span class="indicator-pill yellow">🪙 ${__("Coin bilan olingan")}: ${cint(o.coin)} coin</span>` : "";
 	}
 
 	row(o) {

@@ -3,6 +3,10 @@ frappe.ui.form.on("Sales Order", {
 	refresh(frm) {
 		const is_seller =
 			!!frappe.boot.marketplace_shop /* sotuvchi yoki do'kon panelidagi admin */;
+		// Coin bilan olingan sovg'a: hamma (admin ham) tepada ko'rsin — «Coin bilan olingan: 30 coin · CB-00012»
+		if (!is_seller && frm.doc.payment_method === "Coin" && frm.doc.docstatus > 0) {
+			setTimeout(() => frm.dashboard.set_headline(coin_headline(frm.doc)), 0);
+		}
 		if (!is_seller || frm.doc.docstatus !== 1) return;
 		// ERPNext tugmalari (Update Items, Create → Invoice/Payment...) hisob-kitobga tegadi: sotuvchiga kerak emas.
 		// ERPNext o'z tugmalarini shu refresh'dan keyin qo'shadi, shuning uchun bir lahza kutamiz.
@@ -25,6 +29,7 @@ function seller_buttons(frm) {
 		});
 
 	const status = d.payment_status === "Bekor" ? ["Bekor qilingan", "red"]
+		: d.payment_method === "Coin" ? [`🪙 ${__("Coin bilan olingan")}`, "yellow"]
 		: paid ? [d.payment_method === "Naqd" ? "Naqd — to'langan" : `To'langan (${d.payment_method || ""})`, "green"]
 		: d.payment_method === "Naqd" ? ["Naqd — to'lov kutilmoqda", "orange"]
 		: !d.payment_method ? ["To'lov usuli tanlanmagan", "orange"]
@@ -38,7 +43,7 @@ function seller_buttons(frm) {
 			? ` <span class="indicator-pill green">Naqd do'konga topshirildi</span>`
 			: "";
 	frm.dashboard.set_headline(
-		`<span class="indicator-pill ${status[1]}">${status[0]}</span>` +
+		(d.payment_method === "Coin" ? coin_headline(d) + " " : `<span class="indicator-pill ${status[1]}">${status[0]}</span>`) +
 			(delivered ? ` <span class="indicator-pill green">Topshirilgan</span>` : "") +
 			cash_pill
 	);
@@ -128,6 +133,17 @@ function courier_buttons(frm, call, delivered) {
 			})
 		)
 	).addClass("btn-primary");
+}
+
+// «🪙 Coin bilan olingan: 30 coin · CB-00012» — Coin Buyurtma'ga havola (u yerda holat va coin tarixi)
+function coin_headline(d) {
+	const esc = frappe.utils.escape_html;
+	const cb = d.coin_buyurtma
+		? ` · <a href="${frappe.utils.get_form_link("Coin Buyurtma", d.coin_buyurtma)}">${esc(d.coin_buyurtma)}</a>`
+		: "";
+	const cancelled = d.docstatus === 2 || d.payment_status === "Bekor";
+	return `<span class="indicator-pill ${cancelled ? "red" : "yellow"}">🪙 ${__("Coin bilan olingan")}: ${cint(d.coin_miqdor)} coin</span>${cb}` +
+		(cancelled ? ` <span class="text-muted">— ${__("bekor qilingan, coin mijozga qaytarilgan")}</span>` : ` <span class="text-muted">— ${__("mijozdan pul olinmaydi")}</span>`);
 }
 
 // Shu raqam ro'yxatda bo'lsa — anketasini ochadi, bo'lmasa buyurtmadagi ism/telefon bilan yangisini

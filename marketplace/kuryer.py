@@ -7,7 +7,7 @@ Topshirish — seller_desk.courier_delivered (buyurtma formasidagi tugma bilan b
 
 import frappe
 from frappe import _
-from frappe.utils import flt
+from frappe.utils import cint, flt
 
 from marketplace import kassa
 from marketplace.permissions import COURIER_READY_OR, require_roles
@@ -24,7 +24,7 @@ from marketplace.marketplace.doctype.rang.rang import color_names
 FIELDS = [
 	"name", "customer_name", "customer_phone", "shop", "payment_status", "payment_method", "grand_total",
 	"delivery_address", "transaction_date", "per_delivered", "mp_cash_status", "mp_delivered_at", "docstatus",
-	"mp_packed", "mp_packed_at",
+	"mp_packed", "mp_packed_at", "coin_miqdor",
 ]
 
 
@@ -77,6 +77,8 @@ def _row(so, shop_name, loyal):
 		"payment_status": so.payment_status,
 		"payment_method": so.payment_method,
 		"amount": flt(so.grand_total),
+		# Coin bilan olingan sovg'a: pul olinmaydi — sahifada summa o'rniga «🪙 N coin»
+		"coin": cint(so.get("coin_miqdor")) if so.get("payment_method") == "Coin" else 0,
 		"address": so.delivery_address,
 		"date": str(so.transaction_date or ""),
 		"delivered_at": str(so.mp_delivered_at or ""),

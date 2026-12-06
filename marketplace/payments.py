@@ -44,6 +44,8 @@ def gateway_status(shop_name):
 
 def checkout_url(so, method):
 	"""Mijoz yuboriladigan to'lov sahifasi."""
+	if so.get("payment_method") == "Coin":
+		frappe.throw(_("Bu buyurtma coin bilan olingan — to‘lov kerak emas"))
 	if not gateway_status(so.shop).get(method):
 		frappe.throw(_("Bu to‘lov usuli hozircha ishlamaydi"))
 
@@ -75,7 +77,8 @@ def to_tiyin(amount):
 def mark_paid(order, method, provider_ref=None):
 	"""Buyurtmani to'langan qiladi va sotuvchiga xabar beradi."""
 	so = frappe.get_doc("Sales Order", order)
-	if so.payment_status == "To'langan":
+	# Coin bilan olingan buyurtma pul bilan to'lanmaydi (payme/click uni qabul qilmaydi) — to'lov turi o'zgarmasin
+	if so.payment_status == "To'langan" or so.payment_method == "Coin":
 		return
 	so.db_set({"payment_status": "To'langan", "payment_method": method})
 	so.add_comment("Info", _("{0} orqali to‘landi {1}").format(method, provider_ref or ""))

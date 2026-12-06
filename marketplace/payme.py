@@ -207,10 +207,11 @@ def _order(shop, params):
 	so = frappe.db.get_value(
 		"Sales Order",
 		{"name": order_id, "shop": shop.name},
-		["name", "grand_total", "docstatus", "payment_status"],
+		["name", "grand_total", "docstatus", "payment_status", "payment_method"],
 		as_dict=True,
 	)
-	if not so or so.docstatus != 1:
+	# Coin bilan olingan buyurtma pul bilan to'lanmaydi — Payme uchun bunday buyurtma yo'q
+	if not so or so.docstatus != 1 or so.payment_method == "Coin":
 		raise PaymeError(-31050, "order_id")
 	if so.payment_status != "Kutilmoqda":
 		raise PaymeError(-31051, "order_id")

@@ -8,7 +8,7 @@ Mijoz o'zi olib ketadigan buyurtma ham upakovka qilinadi (menejersiz, saytda yak
 
 import frappe
 from frappe import _
-from frappe.utils import flt, get_fullname, now_datetime
+from frappe.utils import cint, flt, get_fullname, now_datetime
 
 from marketplace import kassa
 from marketplace.permissions import COURIER_MEMBERS, PACKER_MEMBERS, courier_ready, require_roles
@@ -28,6 +28,7 @@ def _shop(action=False):
 FIELDS = [
 	"name", "customer_name", "customer_phone", "delivery_method", "delivery_address", "grand_total", "total_qty",
 	"creation", "mp_aloqa_vaqt", "mp_courier", "mp_packed", "mp_packed_at", "mp_packer", "payment_method", "payment_status",
+	"coin_miqdor",
 ]
 
 
@@ -53,6 +54,8 @@ def _row(so):
 		"delivery_method": so.delivery_method,
 		"address": so.delivery_address,
 		"amount": flt(so.grand_total),
+		# Coin bilan olingan sovg'a: summa 0 — sahifada «🪙 N coin» chiqadi
+		"coin": cint(so.get("coin_miqdor")) if so.get("payment_method") == "Coin" else 0,
 		"qty": flt(so.total_qty),
 		"created": str(so.creation),
 		"confirmed_at": str(so.mp_aloqa_vaqt or so.creation),

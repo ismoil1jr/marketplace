@@ -78,6 +78,18 @@ CUSTOM_FIELDS = {
 			"description": "Belgilansa: saytga kirgan har bir mijozning savatiga (Telegram orqali kirgan-kirmaganidan qat'i nazar) bu tovar o'zi 1 dona qo'shilib turadi. Mijoz o'chirsa — qayta qo'shilmaydi. Rangli tovarda — omborda bor birinchi rang",
 		},
 		{
+			# Coin sovg'alari uchun texnik tovar (har do'konga bitta, orders.coin_item): ombor tovari emas, saytda hech
+			# qachon chiqmaydi (is_published majburan 0 — orders.coin_item_guard), buyurtma qatori nomida — sovg'a nomi
+			"fieldname": "mp_coin_sovga",
+			"label": "Coin sovg'asi (texnik)",
+			"fieldtype": "Check",
+			"default": "0",
+			"read_only": 1,
+			"hidden": 1,
+			"no_copy": 1,
+			"insert_after": "mp_tovar_id",
+		},
+		{
 			# Instagram formasi (Google Sheets) murojaati qaysi tovar bo'yicha: SMM varaq/forma nomiga yoki tovar_id ustuniga
 			# shu raqamni yozadi (murojaat._item). Do'kon ichida takrorlanmaydi, bo'sh bo'lsa — o'zi beriladi (item_tovar_id)
 			"fieldname": "mp_tovar_id",
@@ -322,10 +334,11 @@ CUSTOM_FIELDS = {
 			"in_list_view": 1,
 		},
 		{
+			# Coin — mijoz do'kon coin'lari bilan olgan sovg'a (coin.sotib_ol -> orders.create_coin_order): summa 0, to'langan
 			"fieldname": "payment_method",
 			"label": "To'lov turi",
 			"fieldtype": "Select",
-			"options": "\nPayme\nClick\nNaqd",
+			"options": "\nPayme\nClick\nNaqd\nCoin",
 			"insert_after": "customer_phone",
 		},
 		{
@@ -342,7 +355,7 @@ CUSTOM_FIELDS = {
 			"fieldname": "order_source",
 			"label": "Manba",
 			"fieldtype": "Select",
-			"options": "\nInstagram\nTelegram\nWeb",
+			"options": "\nInstagram\nTelegram\nWeb\nCoin",
 			"insert_after": "payment_status",
 		},
 		{
@@ -396,6 +409,28 @@ CUSTOM_FIELDS = {
 			"read_only": 1,
 			"allow_on_submit": 1,
 			"no_copy": 1,
+		},
+		# Coin bilan olingan sovg'a: qancha coin va qaysi Coin Buyurtma (u ham shu buyurtmaga bog'langan — sales_order).
+		# Bekor/topshirish ikki tomonga sinxron (orders.coin_order_sync, Coin Buyurtma.on_update)
+		{
+			"fieldname": "coin_miqdor",
+			"label": "Coin",
+			"fieldtype": "Int",
+			"insert_after": "mp_keyingi_qongiroq",
+			"read_only": 1,
+			"no_copy": 1,
+			"depends_on": "eval:doc.payment_method=='Coin'",
+		},
+		{
+			"fieldname": "coin_buyurtma",
+			"label": "Coin buyurtma",
+			"fieldtype": "Link",
+			"options": "Coin Buyurtma",
+			"insert_after": "coin_miqdor",
+			"read_only": 1,
+			"no_copy": 1,
+			"search_index": 1,
+			"depends_on": "eval:doc.payment_method=='Coin'",
 		},
 	],
 	"Delivery Note": [

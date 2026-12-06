@@ -1,7 +1,7 @@
 {% extends "marketplace/templates/storefront/base.html" %}
 {% from "marketplace/templates/storefront/macros.html" import auth_form, receipt_link %}
 
-{% block title %}{% autoescape true %}{% if show_receipt %}Chek{% else %}To‘lov{% endif %} — {{ shop.shop_name }}{% endautoescape %}{% endblock %}
+{% block title %}{% autoescape true %}{% if order and order.coin %}Buyurtma{% elif show_receipt %}Chek{% else %}To‘lov{% endif %} — {{ shop.shop_name }}{% endautoescape %}{% endblock %}
 {% block body_class %}page-order layout-{{ shop.layout }}{% endblock %}
 
 {% block content %}{% autoescape true %}
@@ -10,7 +10,7 @@
 <div class="sf-narrow">
 	<header class="sf-pagehead">
 		<a class="sf-round" href="{{ base }}" aria-label="Do‘konga qaytish"><svg><use href="#i-back"/></svg></a>
-		<h1>{% if not order %}Buyurtma{% elif order.state == "cancelled" %}Buyurtma{% elif order.payment_status == "To'langan" %}To‘landi{% elif order.payment_method == "Naqd" %}Buyurtma qabul qilindi{% else %}To‘lov{% endif %}</h1>
+		<h1>{% if not order %}Buyurtma{% elif order.state == "cancelled" %}Buyurtma{% elif order.coin %}Coin bilan olindi{% elif order.payment_status == "To'langan" %}To‘landi{% elif order.payment_method == "Naqd" %}Buyurtma qabul qilindi{% else %}To‘lov{% endif %}</h1>
 		<a class="sf-link" href="{{ base }}/buyurtmalarim">Buyurtmalarim</a>
 	</header>
 
@@ -25,7 +25,7 @@
 		<div class="sf-done__icon">✓</div>
 		<h2>Rahmat! Buyurtmangiz qabul qilindi</h2>
 		<p class="sf-muted">
-			{% if order.payment_status == "To'langan" %}To‘lov qabul qilindi.{% else %}To‘lov: naqd pul, {{ "kuryerga yetkazilganda" if order.delivery_method == "Kuryer" else "mahsulotni olganingizda" }}.{% endif %}
+			{% if order.coin %}Sovg‘a do‘kon coin’lari bilan olindi — to‘lov kerak emas.{% elif order.payment_status == "To'langan" %}To‘lov qabul qilindi.{% else %}To‘lov: naqd pul, {{ "kuryerga yetkazilganda" if order.delivery_method == "Kuryer" else "mahsulotni olganingizda" }}.{% endif %}
 			{% if order.state != "delivered" %}{{ shop.shop_name }} tez orada siz bilan bog‘lanadi.{% endif %}
 		</p>
 	</section>
@@ -33,9 +33,10 @@
 	<p class="sf-note sf-note--bad"><span>Bu buyurtma bekor qilingan. Savollar bo‘lsa, {{ shop.shop_name }} bilan bog‘laning.</span></p>
 	{% endif %}
 
-	<section class="sf-box sf-receipt" aria-label="{{ 'Chek' if show_receipt else 'Buyurtma tarkibi' }}">
+	{% set receipt_title = "Chek" if show_receipt and not order.coin else "Buyurtma tarkibi" %}
+	<section class="sf-box sf-receipt" aria-label="{{ receipt_title }}">
 		<div class="sf-receipt__head">
-			<h2>{{ "Chek" if show_receipt else "Buyurtma tarkibi" }}</h2>
+			<h2>{{ receipt_title }}</h2>
 			<span class="sf-status sf-status--{{ order.state }}">{{ order.state_label }}</span>
 		</div>
 		<dl class="sf-receipt__meta">
@@ -46,17 +47,22 @@
 		<ul class="sf-receipt__items">
 			{% for i in order["items"] %}
 			<li>
+				{% if order.coin %}
+				<span><span class="sf-receipt__name">{{ i.item_name }}</span><small>{{ i.qty | int }} dona · coin sovg‘asi</small></span>
+				<b>🪙 {{ order.coin_miqdor | int }} coin</b>
+				{% else %}
 				<span><span class="sf-receipt__name">{{ i.item_name }}</span><small>{{ i.qty | int }} × {{ fmt_sum(i.rate) }}</small></span>
 				<b>{{ fmt_sum(i.amount) }}</b>
+				{% endif %}
 			</li>
 			{% endfor %}
 		</ul>
-		<div class="sf-receipt__total"><span>Jami</span><strong>{{ fmt_sum(order.grand_total) }}</strong></div>
+		<div class="sf-receipt__total"><span>Jami</span><strong>{% if order.coin %}🪙 {{ order.coin_miqdor | int }} coin{% else %}{{ fmt_sum(order.grand_total) }}{% endif %}</strong></div>
 		<dl class="sf-receipt__meta">
 			<div><dt>To‘lov usuli</dt><dd>{{ order.pay_title }}</dd></div>
 			<div><dt>To‘lov holati</dt><dd>{{ order.pay_status_title }}</dd></div>
 			{% if order.delivery_method %}<div><dt>Yetkazish</dt><dd>{{ order.delivery_title }}</dd></div>{% endif %}
-			{% if order.delivery_address %}<div><dt>Manzil</dt><dd>{{ order.delivery_address }}</dd></div>{% endif %}
+			{% if order.delivery_address and not coin_address_edit %}<div><dt>Manzil</dt><dd>{{ order.delivery_address }}</dd></div>{% endif %}
 			{% if order.delivery_method == "O'zim olaman" %}
 			<div><dt>Olib ketish</dt><dd>{{ shop.pickup_address or "Manzilni do‘kon telefon orqali aytadi" }}{% if shop.pickup_hours %}<br><small>{{ shop.pickup_hours }}</small>{% endif %}{% if shop.pickup_map %}<br><a class="sf-link" href="{{ shop.pickup_map }}" target="_blank" rel="noopener">Xaritada ochish ↗</a>{% endif %}</dd></div>
 			{% endif %}
@@ -64,8 +70,29 @@
 		</dl>
 	</section>
 
+	{% if coin_address_edit %}
+	{# Coin buyurtma darhol do'konga tushadi; oldingi buyurtma bo'lmasa manzil bo'sh — mijoz shu yerda yozadi (api.update_address) #}
+	<section class="sf-box" aria-label="Yetkazish manzili">
+		<div class="sf-addr" data-addr data-order="{{ order.name }}">
+			<div class="sf-addr__view" data-addr-view>
+				<span class="sf-addr__text"><small class="sf-muted">Yetkazish manzili</small><span data-addr-text>{{ order.delivery_address or "—" }}</span></span>
+				<button type="button" class="sf-btn sf-btn--ghost sf-addr__edit" data-addr-edit>{{ "O‘zgartirish" if order.delivery_address else "Manzilni yozish" }}</button>
+			</div>
+			<div data-addr-form hidden>
+				<label class="sf-field"><span>Yetkazish manzili</span>
+					<textarea rows="2" placeholder="Tuman, ko‘cha, uy, xonadon" autocomplete="street-address" data-addr-input>{{ order.delivery_address or "" }}</textarea></label>
+				<div class="sf-addr__btns">
+					<button type="button" class="sf-btn sf-btn--brand" data-addr-save>Saqlash</button>
+					<button type="button" class="sf-btn" data-addr-cancel>Bekor qilish</button>
+				</div>
+			</div>
+		</div>
+		{% if not order.delivery_address %}<small class="sf-muted">Manzilni yozib qo‘ying — {{ shop.shop_name }} siz bilan bog‘lanib, yetkazish vaqtini kelishadi.</small>{% endif %}
+	</section>
+	{% endif %}
+
 	<div class="sf-actions">
-		{% if order.payment_status == "To'langan" and order.state != "cancelled" %}{{ receipt_link(order.name) }}{% endif %}
+		{% if order.payment_status == "To'langan" and order.state != "cancelled" and not order.coin %}{{ receipt_link(order.name) }}{% endif %}
 		<a class="sf-btn sf-btn--brand sf-btn--block" href="{{ base }}">Xaridni davom ettirish</a>
 		<a class="sf-btn sf-btn--block" href="{{ base }}/buyurtmalarim">Buyurtmalarim</a>
 	</div>

@@ -9,6 +9,8 @@ Qoidalar:
   * lekin u sotuvchi uchun hali "buyurtma" emas (mp_placed = 0): mijoz naqdni tanlaganda yoki
     Payme/Click to'lovi o'tganda confirm_order chaqiriladi — shundagina do'konga ko'rinadi va xabar boradi.
     To'lanmay qolgan buyurtmalar 24 soatdan keyin bekor qilinadi, zaxira bo'shaydi (cancel_abandoned).
+  * coin bilan olingan sovg'a ham shu yerda buyurtma bo'ladi (create_coin_order): to'lov turi «Coin», summa 0,
+    darhol to'langan va do'konga ko'rinadi; Coin Buyurtma bilan ikki tomonlama bog'langan (coin_order_sync).
 """
 
 from contextlib import contextmanager
@@ -20,6 +22,9 @@ from frappe.utils import add_days, add_to_date, cint, flt, get_datetime, getdate
 from marketplace import payments, storefront
 
 DELIVERY_METHODS = ("Kuryer", "O'zim olaman")
+# Coin bilan olingan sovg'a: Sales Order.payment_method va order_source shu qiymatda (setup.CUSTOM_FIELDS)
+COIN = "Coin"
+COIN_ITEM_NAME = "Coin sovg‘asi"
 
 
 @contextmanager
@@ -292,7 +297,8 @@ def get_order_for_customer(name, customer, include_cancelled=False):
 		{"name": name, "customer": customer.customer, "docstatus": ["in", [1, 2]] if include_cancelled else 1},
 		[
 			"name", "shop", "grand_total", "payment_method", "payment_status", "delivery_method", "delivery_address",
-			"transaction_date", "creation", "docstatus", "status", "per_delivered", "mp_placed",
+			"transaction_date", "creation", "docstatus", "status", "per_delivered", "mp_placed", "coin_miqdor",
+			"coin_buyurtma", "mp_courier",
 		],
 		as_dict=True,
 	)
@@ -309,14 +315,20 @@ def get_order_for_customer(name, customer, include_cancelled=False):
 
 # ---------------- Mijozga ko'rinadigan holat ("Buyurtmalarim" va chek) ----------------
 # Kalit CSS'da ham ishlatiladi: .sf-status--<kalit>
-ACTIVE_STATES = ("waiting", "paid", "cod")
+ACTIVE_STATES = ("waiting", "paid", "cod", "coin")
 
 
 def order_state(so):
 	"""(kalit, yorliq). Naqd buyurtma sotuvchi "Naqd pul olindi" bosmaguncha kutilmoqda turadi;
-	Payme/Click to'lovi webhook bilan avtomatik "To'langan" bo'ladi."""
+	Payme/Click to'lovi webhook bilan avtomatik "To'langan" bo'ladi. Coin bilan olingani — topshirilguncha «coin»."""
 	if so.docstatus == 2 or so.payment_status == "Bekor":
 		return "cancelled", "Bekor qilingan"
+	if so.get("payment_method") == COIN:
+		if flt(so.per_delivered) >= 100 or so.status in ("Completed", "To Bill"):
+			return "delivered", "Topshirildi · coin bilan"
+		if so.status == "Closed":
+			return "closed", "Yopilgan"
+		return "coin", "Coin bilan olingan"
 	paid = so.payment_status == "To'langan"
 	cash = so.payment_method == "Naqd"
 	if cash and not paid:
@@ -336,7 +348,10 @@ def list_orders_for_customer(customer, shop):
 	rows = frappe.get_all(
 		"Sales Order",
 		filters={"customer": customer.customer, "shop": shop, "docstatus": ["in", [1, 2]]},
-		fields=["name", "grand_total", "payment_method", "payment_status", "creation", "docstatus", "status", "per_delivered"],
+		fields=[
+			"name", "grand_total", "payment_method", "payment_status", "creation", "docstatus", "status", "per_delivered",
+			"coin_miqdor",
+		],
 		order_by="creation desc",
 		limit_page_length=200,
 	)
@@ -363,14 +378,30 @@ def update_address(name, address, customer):
 		frappe.throw(_("Bu buyurtma do‘kondan olib ketiladi — manzil kerak emas"))
 	if len(address) < 5:
 		frappe.throw(_("Yetkazib berish manzilini yozing"), title=_("Manzil"))
+	if so.payment_method == COIN:
+		return _update_coin_address(so, address)
 	if so.payment_status == "To'langan" or frappe.db.get_value("Sales Order", name, "mp_placed"):
 		frappe.throw(_("Buyurtma do‘konga yuborilgan. Manzilni o‘zgartirish uchun do‘kon bilan bog‘laning."))
 	frappe.db.set_value("Sales Order", name, "delivery_address", address[:500])
 	return {"address": address[:500]}
 
 
+def _update_coin_address(so, address):
+	"""Coin buyurtma darhol do'konga tushadi, manzil esa ko'pincha bo'sh (oldingi buyurtma yo'q) — mijoz uni
+	topshirilguncha yozib/tuzatib qo'ya oladi. Kuryer olib ketgan bo'lsa — faqat do'kon orqali."""
+	if so.state != "coin":
+		frappe.throw(_("Buyurtma topshirilgan yoki yopilgan — manzilni o‘zgartirib bo‘lmaydi"))
+	if so.mp_courier:
+		frappe.throw(_("Kuryer buyurtmani olib ketgan. Manzilni o‘zgartirish uchun do‘kon bilan bog‘laning."))
+	frappe.db.set_value("Sales Order", so.name, "delivery_address", address[:500])
+	frappe.get_doc("Sales Order", so.name).add_comment("Info", _("Mijoz yetkazish manzilini yozdi: {0}").format(address[:500]))
+	return {"address": address[:500]}
+
+
 def choose_payment(name, method, customer):
 	so = get_order_for_customer(name, customer)
+	if so.payment_method == COIN:
+		frappe.throw(_("Bu buyurtma coin bilan olingan — to‘lov kerak emas"))
 	shop = storefront.get_shop(so.shop)
 	if method not in ("Payme", "Click", "Naqd"):
 		frappe.throw(_("Bu to‘lov usuli mavjud emas"))
@@ -424,10 +455,9 @@ def _notify(so):
 		notify_packers(so)
 
 
-def cancel_abandoned():
-	"""Har soat: 24 soat ichida to'lov usuli tanlanmagan / to'lanmagan sayt buyurtmalari bekor qilinadi
-	(do'kon ularni umuman ko'rmagan) — omborda zaxira qilingan tovar yana sotuvga chiqadi."""
-	for name in frappe.get_all(
+def abandoned_orders():
+	"""24 soatdan beri yakunlanmagan sayt buyurtmalari. Coin bilan olingani hech qachon (u to'lovni kutmaydi)."""
+	rows = frappe.get_all(
 		"Sales Order",
 		filters={
 			"docstatus": 1,
@@ -435,10 +465,19 @@ def cancel_abandoned():
 			"payment_status": ["!=", "To'langan"],
 			"creation": ["<", add_to_date(now_datetime(), hours=-24)],
 		},
-		pluck="name",
-	):
+		fields=["name", "payment_method"],
+	)
+	return [r.name for r in rows if r.payment_method != COIN]
+
+
+def cancel_abandoned():
+	"""Har soat: 24 soat ichida to'lov usuli tanlanmagan / to'lanmagan sayt buyurtmalari bekor qilinadi
+	(do'kon ularni umuman ko'rmagan) — omborda zaxira qilingan tovar yana sotuvga chiqadi."""
+	for name in abandoned_orders():
 		try:
 			so = frappe.get_doc("Sales Order", name)
+			if so.get("payment_method") == COIN:
+				continue
 			# Sotuv menejeri mijoz bilan gaplashib, qayta qo'ng'iroq sanasini qo'ygan — u kungacha kutamiz
 			if so.get("mp_keyingi_qongiroq") and getdate(so.mp_keyingi_qongiroq) >= getdate():
 				continue
@@ -450,3 +489,169 @@ def cancel_abandoned():
 		except Exception:
 			frappe.db.rollback()
 			frappe.log_error(title=f"Tashlab ketilgan buyurtma bekor qilinmadi: {name}")
+
+
+# ---------------- Coin bilan olingan sovg'a ----------------
+# coin.sotib_ol -> create_coin_order: haqiqiy buyurtma (menejer, upakovkachi, kuryer odatdagidek bajaradi) — summasi 0,
+# to'lov turi va manbasi «Coin», darhol to'langan va do'konga ko'rinadi. Qatorda — do'konning texnik tovari (coin_item),
+# nomi esa sovg'aning o'zi: «Termos (30 coin)». Ombordan hech narsa ayrilmaydi (texnik tovar — ombor tovari emas).
+
+
+def coin_item(shop):
+	"""Do'konning coin sovg'alari uchun texnik tovari: bitta, kerak bo'lganda yaratiladi. Saytda hech qachon
+	chiqmaydi (is_published = 0 — katalog, qidiruv, sitemap, karusel, majburiy tovar faqat chop etilganlarni oladi;
+	coin_item_guard uni yoqib qo'yishga ham yo'l qo'ymaydi)."""
+	code = frappe.db.get_value("Item", {"shop": shop, "mp_coin_sovga": 1}, "name")
+	if code:
+		if frappe.db.get_value("Item", code, "disabled"):
+			frappe.db.set_value("Item", code, "disabled", 0)  # o'chirilgan tovar bilan ERPNext buyurtma yaratmaydi
+		return code
+	from marketplace.permissions import _unique_code
+
+	item = frappe.get_doc(
+		{
+			"doctype": "Item",
+			"item_code": _unique_code(f"{shop}-coin-sovga"),
+			"item_name": COIN_ITEM_NAME,
+			"item_group": _coin_item_group(),
+			"stock_uom": frappe.db.get_single_value("Stock Settings", "stock_uom") or "Nos",
+			"is_stock_item": 0,
+			"include_item_in_manufacturing": 0,
+			"is_published": 0,
+			"shop": shop,
+			"mp_coin_sovga": 1,
+			"description": _("Coin bilan olingan sovg‘alar uchun texnik tovar. Saytda ko‘rinmaydi, o‘chirmang."),
+		}
+	)
+	item.flags.ignore_permissions = True
+	item.insert()
+	return item.name
+
+
+def _coin_item_group():
+	"""Hech bir do'konga tegishli bo'lmagan oxirgi kategoriya (do'kon kategoriyalari daraxtiga aralashmaydi)."""
+	return (
+		frappe.db.get_value("Item Group", {"name": "Services", "is_group": 0})
+		or frappe.db.get_value("Item Group", {"is_group": 0, "shop": ["is", "not set"]}, "name", order_by="lft asc")
+		or frappe.db.get_value("Item Group", {"lft": 1}, "name")
+	)
+
+
+def coin_item_guard(doc, method=None):
+	"""Item validate: texnik coin tovari saytga, karuselga, savatga chiqmaydi, majburiy bo'lmaydi va o'chirilmaydi."""
+	if doc.get("mp_coin_sovga"):
+		for field in ("is_published", "mp_majburiy", "mp_tez_kunda", "mp_savatda", "in_carousel", "disabled", "has_variants"):
+			if doc.get(field):
+				doc.set(field, 0)
+
+
+def _last_delivery(shop, customer):
+	"""Mijozning shu do'kondagi oxirgi buyurtmasidagi yetkazish usuli va manzili; bo'lmasa — kuryer, manzilsiz
+	(menejer telefonda aniqlashtiradi, mijoz buyurtma sahifasida yozib qo'yadi)."""
+	last = frappe.get_all(
+		"Sales Order",
+		filters={"shop": shop.name, "customer": customer, "docstatus": ["in", [1, 2]], "delivery_method": ["in", list(DELIVERY_METHODS)]},
+		fields=["delivery_method", "delivery_address"],
+		order_by="creation desc",
+		limit_page_length=1,
+	)
+	if last and last[0].delivery_method == "Kuryer":
+		return "Kuryer", last[0].delivery_address or None
+	if last and cint(shop.enable_pickup):
+		return "O'zim olaman", None
+	return "Kuryer", None
+
+
+def create_coin_order(shop, customer, phone, tovar_nomi, narx, coin_buyurtma):
+	"""Coin sovg'asi uchun buyurtma: yaratiladi, submit qilinadi va darhol do'konga «berilgan» (mp_placed = 1).
+	mp_placed submit'dan keyin qo'yiladi: on_submit'dagi «Yangi buyurtma … 0 so'm» xabari va ombor «kam qoldi»
+	tekshiruvi (texnik tovar omborda yo'q — «tugadi» deb yozardi) bu buyurtmaga kerak emas; xabarni
+	_notify_coin_order beradi (coin.sotib_ol hammasi yozilgach chaqiradi). Qaytaradi: Sales Order."""
+	shop = frappe.db.get_value("Shop", shop, ["name", "warehouse", "enable_pickup"], as_dict=True)
+	label = f"{tovar_nomi} ({cint(narx)} coin)"
+	with as_system():
+		code = coin_item(shop.name)
+		method, address = _last_delivery(shop, customer)
+		so = frappe.get_doc(
+			{
+				"doctype": "Sales Order",
+				"company": frappe.defaults.get_global_default("company"),
+				"customer": customer,
+				"transaction_date": today(),
+				"delivery_date": add_days(today(), 2),
+				"set_warehouse": shop.warehouse,
+				"selling_price_list": storefront._selling_price_list(),
+				"ignore_pricing_rule": 1,
+				"shop": shop.name,
+				"customer_phone": phone,
+				"order_source": COIN,
+				"payment_method": COIN,
+				"payment_status": "To'langan",
+				"mp_placed": 0,
+				"coin_miqdor": cint(narx),
+				"coin_buyurtma": coin_buyurtma,
+				"delivery_method": method,
+				"delivery_address": address,
+				"items": [
+					{
+						"item_code": code,
+						"item_name": label[:140],
+						"description": label,
+						"qty": 1,
+						"rate": 0,
+						"price_list_rate": 0,
+						"warehouse": shop.warehouse,
+						"delivery_date": add_days(today(), 2),
+					}
+				],
+			}
+		)
+		so.flags.ignore_permissions = True
+		so.insert()
+		if flt(so.grand_total):
+			frappe.throw(_("Coin buyurtma summasi 0 bo‘lishi kerak"))
+		so.submit()
+		so.db_set("mp_placed", 1, update_modified=False)
+	return so
+
+
+def _notify_coin_order(so):
+	"""Do'konga: Desk'da «Coin bilan olingan buyurtma» (summa emas — coin), Telegram'da odatdagi buyurtma xabari;
+	o'zi olib ketadiganini upakovkachi darhol tayyorlaydi (_notify bilan bir xil)."""
+	from marketplace.seller_desk import notify_shop
+	from marketplace.telegram_bot import enqueue_order_notification
+
+	notify_shop(so, _("Coin bilan olingan buyurtma {0}: {1} — {2} coin").format(so.name, so.customer_name, cint(so.coin_miqdor)))
+	enqueue_order_notification(so)
+	if so.get("delivery_method") != "Kuryer":
+		from marketplace.upakovka import notify_packers
+
+		notify_packers(so)
+
+
+def coin_order_sync(doc, method=None):
+	"""Sales Order on_change (db_set ham, bekor qilish ham, yetkazish ham shu yerdan o'tadi): coin buyurtmasi
+	bekor bo'lsa (docstatus 2 yoki to'lov holati «Bekor») — Coin Buyurtma «Bekor» (coin o'sha yerda bir marta
+	qaytadi), topshirilsa — «Bajarildi». Coin Buyurtma tomonidan bekor qilinayotgan bo'lsa — qaytib kelmaydi."""
+	name = doc.get("coin_buyurtma")
+	if not name or doc.flags.get("from_coin_buyurtma"):
+		return
+	if doc.docstatus == 2 and doc.get("payment_status") != "Bekor":
+		# Desk'dagi «Cancel»: to'lov holati ham «Bekor» — «Sotuvlar» (to'langan) ro'yxatida qolib ketmasin.
+		# db.set_value: on_change qayta chaqirilmaydi
+		frappe.db.set_value("Sales Order", doc.name, "payment_status", "Bekor", update_modified=False)
+		doc.payment_status = "Bekor"
+	if doc.docstatus == 2 or doc.get("payment_status") == "Bekor":
+		holat = "Bekor"
+	elif doc.docstatus == 1 and (flt(doc.get("per_delivered")) >= 100 or doc.get("status") == "Completed"):
+		holat = "Bajarildi"
+	else:
+		return
+	row = frappe.db.sql("select holat from `tabCoin Buyurtma` where name=%s for update", (name,))
+	if not row or row[0][0] in ("Bekor", holat):
+		return
+	cb = frappe.get_doc("Coin Buyurtma", name)
+	cb.holat = holat
+	cb.flags.from_sales_order = True
+	cb.flags.ignore_permissions = True
+	cb.save()

@@ -5,6 +5,23 @@
 {% block body_class %}page-orders pf-page layout-{{ shop.layout }}{% endblock %}
 
 {% block content %}{% autoescape true %}
+{# Coin bilan olingan sovg'a (orders.create_coin_order): summa «0 so‘m» emas — «🪙 30 coin», chek (PDF) yo'q — to'lov bo'lmagan.
+   order_row bilan bir xil ko'rinish (macros.html'dagi order_row'ga ko'chirilishi mumkin) #}
+{% macro coin_row(o, base) %}{% autoescape true %}
+<div class="sf-orow-wrap">
+<a class="sf-orow sf-orow--coin" href="{{ base }}/buyurtma/{{ o.name }}">
+	<span class="sf-orow__main">
+		<b>{{ o.name }}</b>
+		<small>{{ o.date }} · {{ o.count }} ta mahsulot · coin sovg‘asi</small>
+	</span>
+	<span class="sf-orow__side">
+		<strong>🪙 {{ o.coin_miqdor | int }} coin</strong>
+		<span class="sf-status sf-status--{{ o.state }}">{{ o.state_label }}</span>
+	</span>
+</a>
+</div>
+{% endautoescape %}{% endmacro %}
+{% macro any_row(o, base) %}{% autoescape true %}{% if o.payment_method == "Coin" %}{{ coin_row(o, base) }}{% else %}{{ order_row(o, base) }}{% endif %}{% endautoescape %}{% endmacro %}
 {{ shop_top(shop, base, customer, on_catalog=False) }}
 <main class="pf">
 	{% if not customer %}
@@ -23,7 +40,7 @@
 
 			<section id="panel-active" role="tabpanel" aria-labelledby="tab-active" data-tab-panel="active">
 				{% if active %}
-				<div class="sf-orows">{% for o in active %}{{ order_row(o, base) }}{% endfor %}</div>
+				<div class="sf-orows">{% for o in active %}{{ any_row(o, base) }}{% endfor %}</div>
 				{% else %}
 				<div class="pf-card pf-empty">
 					<span class="pf-empty__icon" aria-hidden="true"><svg><use href="#i-box"/></svg></span>
@@ -34,7 +51,7 @@
 
 			<section id="panel-all" role="tabpanel" aria-labelledby="tab-all" data-tab-panel="all" hidden>
 				{% if all_orders %}
-				<div class="sf-orows">{% for o in all_orders %}{{ order_row(o, base) }}{% endfor %}</div>
+				<div class="sf-orows">{% for o in all_orders %}{{ any_row(o, base) }}{% endfor %}</div>
 				{% else %}
 				<div class="pf-card pf-empty">
 					<span class="pf-empty__icon" aria-hidden="true"><svg><use href="#i-box"/></svg></span>

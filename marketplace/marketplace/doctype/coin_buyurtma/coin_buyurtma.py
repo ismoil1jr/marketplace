@@ -1,13 +1,15 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.utils import flt
 
 from marketplace.permissions import is_admin
 
 
 class CoinBuyurtma(Document):
 	"""Mijozning coin bilan olgan tovari. Yaratish — faqat coin.sotib_ol(); menejer faqat holatni o'zgartiradi.
-	Bekor qilinsa coin bir marta qaytadi (Bajarildi'dan keyin ham)."""
+	Har biriga buyurtma (Sales Order, «Coin bilan olingan») bog'langan: biri bekor bo'lsa ikkinchisi ham bekor bo'ladi,
+	buyurtma topshirilsa bu «Bajarildi» bo'ladi (orders.coin_order_sync). Coin bir marta qaytadi (Bajarildi'dan keyin ham)."""
 
 	def validate(self):
 		before = self.get_doc_before_save()
@@ -26,4 +28,27 @@ class CoinBuyurtma(Document):
 		if before and before.holat != "Bekor" and self.holat == "Bekor":
 			from marketplace import coin
 
-			coin.harakat(self.sayt_mijozi, self.coin, "Qaytarildi", coin_buyurtma=self.name, izoh=self.tovar_nomi)
+			# Qaysi tomondan bekor qilinmasin (shu forma, buyurtma, to'lov qaytarilishi) — coin faqat bir marta qaytadi
+			if not frappe.db.exists("Coin Harakati", {"coin_buyurtma": self.name, "turi": "Qaytarildi"}):
+				coin.harakat(self.sayt_mijozi, self.coin, "Qaytarildi", coin_buyurtma=self.name, izoh=self.tovar_nomi)
+			if not self.flags.from_sales_order:
+				self._cancel_sales_order()
+
+	def _cancel_sales_order(self):
+		"""Desk'da Coin Buyurtma bekor qilindi — buyurtma ham bekor. Topshirilgan bo'lsa ERPNext bekor qildirmaydi:
+		to'lov holati «Bekor» bo'ladi (upakovka va kuryer ro'yxatidan chiqadi)."""
+		if not self.sales_order:
+			return
+		so = frappe.get_doc("Sales Order", self.sales_order)
+		if so.docstatus != 1:
+			return
+		from marketplace.orders import as_system
+
+		so.flags.from_coin_buyurtma = True  # orders.coin_order_sync bu yerga qaytib kelmasin
+		if so.payment_status != "Bekor":
+			so.db_set("payment_status", "Bekor")
+		so.add_comment("Info", _("Coin buyurtma {0} bekor qilindi — buyurtma ham bekor, coin mijozga qaytdi").format(self.name))
+		if not flt(so.per_delivered):
+			with as_system():
+				so.flags.ignore_permissions = True
+				so.cancel()

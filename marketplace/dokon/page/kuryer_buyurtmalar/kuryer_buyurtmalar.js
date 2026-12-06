@@ -59,8 +59,14 @@ class KuryerBuyurtmalar {
 		return o.packed ? this.pill(`📦 ${__("Tayyor")}`, "green") : this.pill(`⏳ ${__("Upakovka")}`, "orange");
 	}
 
+	// Summa: coin bilan olingan sovg'ada (kuryer.py: coin) pul yo'q — «🪙 30 coin»
+	sum(o) {
+		return cint(o.coin) ? `🪙 ${cint(o.coin)} coin` : this.money(o.amount);
+	}
+
 	pay(o) {
 		const esc = frappe.utils.escape_html;
+		if (cint(o.coin)) return this.pill(`🪙 ${__("Coin bilan olingan")}`, "yellow");
 		const cash_todo = o.payment_method === "Naqd" && o.payment_status === "Kutilmoqda";
 		return `${this.pill(o.payment_status || "—", MP_PAY_COLOR[o.payment_status] || "gray")}
 			<small>${esc(o.payment_method || "")}${cash_todo ? ` · ${__("pulni oling")}` : ""}${o.cash_in_hand ? ` · ${__("naqd sizda")}` : ""}</small>`;
@@ -75,7 +81,7 @@ class KuryerBuyurtmalar {
 				<div class="mp-kb__c" data-label="${__("Holat")}">${this.pill(o.state, o.state_color)} ${this.packed(o)}</div>
 				<div class="mp-kb__c mp-kb__shop" data-label="${__("Do‘kon")}">${esc(o.shop_name || "")}</div>
 				<div class="mp-kb__c mp-kb__pay" data-label="${__("To‘lov")}">${this.pay(o)}</div>
-				<div class="mp-kb__c mp-kb__sum">${this.money(o.amount)}</div>
+				<div class="mp-kb__c mp-kb__sum">${this.sum(o)}</div>
 			</div>`;
 	}
 
@@ -151,9 +157,10 @@ class KuryerBuyurtmalar {
 					</div>` :`<div class="text-muted mp-kb-d__noaddr">${__("Manzil yozilmagan — mijozga qo‘ng‘iroq qilib so‘rang")}</div>`}
 
 				<div class="mp-kb-d__sec">${__("Tovarlar")} · ${format_number(pieces, null, 0)} ${__("dona")}</div>
-				<div class="mp-kb-d__items">${o.items.map((i, n) => this.item(i, n)).join("")}</div>
+				<div class="mp-kb-d__items">${o.items.map((i, n) => this.item(i, n, o)).join("")}</div>
 
-				<div class="mp-kb-d__total"><span>${__("Jami")}</span><b>${this.money(o.amount)}</b></div>
+				<div class="mp-kb-d__total"><span>${__("Jami")}</span><b>${this.sum(o)}</b></div>
+				${cint(o.coin) ? `<div class="mp-kb-d__coin">${__("Coin bilan olingan sovg‘a — mijozdan pul olinmaydi")}</div>` : ""}
 				${o.payment_method === "Naqd" && o.payment_status === "Kutilmoqda"
 					? `<div class="mp-kb-d__cash">${__("Mijozdan {0} naqd oling", [this.money(o.amount)])}</div>` : ""}
 				${o.state === "To'lov kutilmoqda"
@@ -186,7 +193,7 @@ class KuryerBuyurtmalar {
 		);
 	}
 
-	item(i, n) {
+	item(i, n, o) {
 		const esc = frappe.utils.escape_html;
 		const pics = i.images.length
 			? i.images.map((p, k) => `<img src="${esc(p.src)}" alt="" loading="lazy" data-img="${n}:${k}">`).join("")
@@ -198,7 +205,8 @@ class KuryerBuyurtmalar {
 					<b>${esc(i.name)}</b>
 					${i.variant ? `<span class="mp-kb-d__var">${esc(i.variant)}</span>` : ""}
 					<div class="mp-kb-d__qty"><span class="mp-kb-d__n">${format_number(i.qty, null, 0)} ${__("ta")}</span>
-						<span class="text-muted">× ${this.money(i.rate)}</span><b>${this.money(i.amount)}</b></div>
+						${cint(o && o.coin) ? `<span class="text-muted">${__("coin sovg‘asi")}</span>`
+							: `<span class="text-muted">× ${this.money(i.rate)}</span><b>${this.money(i.amount)}</b>`}</div>
 				</div>
 			</div>`;
 	}

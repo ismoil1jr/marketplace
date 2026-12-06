@@ -32,6 +32,7 @@ const MP_STATE_CLS = {
 	"To'lov kutilmoqda": "orange",
 	"Naqd — to'lanmagan": "blue",
 	"To'langan": "green",
+	"Coin bilan olingan": "yellow",
 	"Bekor qilingan": "red",
 };
 const MP_STATE_HINT = {
@@ -39,6 +40,7 @@ const MP_STATE_HINT = {
 	"To'lov kutilmoqda": "Payme/Click to‘lovi kutilmoqda",
 	"Naqd — to'lanmagan": "naqd, topshirishda to‘laydi",
 	"To'langan": "pul tushgan",
+	"Coin bilan olingan": "mijoz do‘kon coin’lari bilan olgan sovg‘a — pul olinmaydi; manzil va yetkazishni aniqlang",
 	"Bekor qilingan": "buyurtma bekor",
 };
 const mp_state_pill = (state) => `<span class="indicator-pill ${MP_STATE_CLS[state] || "gray"}">${frappe.utils.escape_html(__(state))}</span>`;
@@ -165,7 +167,7 @@ class SotuvPaneli {
 					${r.last_note ? `<div class="mp-sp__note-line small">📌 ${esc(r.last_note)}</div>` : ""}
 				</div>
 				<div class="mp-sp__row-side">
-					<b>${this.money(r.grand_total)}</b>
+					<b>${this.total(r)}</b>
 					${res}${due}
 				</div>
 			</div>`;
@@ -293,7 +295,9 @@ class SotuvPaneli {
 		const items = d.items.map((i) => `
 			<tr>
 				<td>${i.image ? `<img src="${esc(i.image)}" alt="">` : ""}<span><b>${esc(i.name)}</b>${i.variant ? `<br><small class="text-muted">${esc(i.variant)}</small>` : ""}</span></td>
-				<td class="num">${n(i.qty)}</td><td class="num">${this.money(i.rate)}</td><td class="num"><b>${this.money(i.amount)}</b></td>
+				<td class="num">${n(i.qty)}</td>${cint(d.coin_miqdor)
+					? `<td class="num">—</td><td class="num"><b>🪙</b></td>`
+					: `<td class="num">${this.money(i.rate)}</td><td class="num"><b>${this.money(i.amount)}</b></td>`}
 			</tr>`).join("");
 		const call_html = (c, attach) => this.call_html(c, attach);
 		const calls = d.calls.length
@@ -336,7 +340,7 @@ class SotuvPaneli {
 						<a class="btn btn-xs btn-default" href="sms:${phone}">✉️ SMS</a>
 					</div>
 				</div>
-				<div class="mp-sp__total"><b>${this.money(d.grand_total)}</b><div class="small text-muted">${esc(d.name)}</div><div>${mp_state_pill(d.state)}</div></div>
+				<div class="mp-sp__total"><b>${this.total(d)}</b><div class="small text-muted">${esc(d.name)}</div><div>${mp_state_pill(d.state)}</div></div>
 			</div>
 			${d.delivery_method ? `<div class="small text-muted mp-sp__deliv">🚚 ${esc(d.delivery_method)}${d.delivery_address ? ` — ${esc(d.delivery_address)}` : ""}</div>` : ""}
 			${d.courier_open ? (d.confirmed
@@ -864,6 +868,11 @@ class SotuvPaneli {
 
 	money(x) {
 		return `${format_number(x || 0, null, 0)} so‘m`;
+	}
+
+	// Buyurtma summasi: coin bilan olingan sovg'ada (sotuv/api: coin_miqdor, to'lov turi «Coin») — «🪙 30 coin»
+	total(o) {
+		return o.payment_method === "Coin" && cint(o.coin_miqdor) ? `🪙 ${cint(o.coin_miqdor)} coin` : this.money(o.grand_total);
 	}
 
 	duration(sec) {
