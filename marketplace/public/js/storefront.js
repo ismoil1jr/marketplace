@@ -90,15 +90,18 @@
 	}
 
 	// Tasdiq oynasi (telefonda pastdan chiqadi): «Ha» (chiqish) — qizil, «Yo'q» — yashil. Promise<boolean>
-	function confirmSheet({ title, text = "", yes = "Ha", no = "Yo‘q" }) {
+	// Matn HTML'ga tushadi — shuning uchun hammasi escape qilinadi (title'da do'kon admini yozgan tovar nomi bo'lishi mumkin).
+	// tone: "ok" — «Ha» yashil (xarid), sukut — «Ha» qizil (chiqish).
+	const escHtml = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+	function confirmSheet({ title, text = "", yes = "Ha", no = "Yo‘q", tone = "" }) {
 		return new Promise((resolve) => {
 			const box = document.createElement("div");
-			box.className = "sf-share sf-confirm";
-			box.innerHTML = `<div class="sf-share__panel" role="alertdialog" aria-modal="true" aria-label="${title}">
-				<b>${title}</b>${text ? `<p class="sf-confirm__text">${text}</p>` : ""}
+			box.className = "sf-share sf-confirm" + (tone ? ` sf-confirm--${tone}` : "");
+			box.innerHTML = `<div class="sf-share__panel" role="alertdialog" aria-modal="true" aria-label="${escHtml(title)}">
+				<b>${escHtml(title)}</b>${text ? `<p class="sf-confirm__text">${escHtml(text)}</p>` : ""}
 				<div class="sf-confirm__btns">
-					<button type="button" class="sf-confirm__no" data-no>${no}</button>
-					<button type="button" class="sf-confirm__yes" data-yes>${yes}</button>
+					<button type="button" class="sf-confirm__no" data-no>${escHtml(no)}</button>
+					<button type="button" class="sf-confirm__yes" data-yes>${escHtml(yes)}</button>
 				</div>
 			</div>`;
 			const done = (ok) => { box.remove(); document.removeEventListener("keydown", onKey); resolve(ok); };
@@ -1569,6 +1572,105 @@
 		});
 	}
 
+	// ---------- Coin sahifasi: havolani nusxalash/ulashish, coin bilan olish ----------
+	// Belgilash: macros.html coin_tovar_card/coin_tarix_row, www/storefront/coin.html. Serverdan kelgan matn faqat textContent bilan yoziladi.
+	function initCoin() {
+		const root = $("[data-coin-page]");
+		if (!root) return;
+		const shop = root.dataset.shop;
+		let balance = Number(root.dataset.balance) || 0;
+		let busy = false;
+
+		const render = () => {
+			$$("[data-coin-bal]").forEach((el) => (el.textContent = balance));
+			$$("[data-coin-badge]").forEach((el) => (el.textContent = balance));
+			$$("[data-coin-item]").forEach((card) => {
+				if (card.classList.contains("is-done")) return;
+				const price = Number(card.dataset.coin);
+				const btn = $("[data-coin-buy]", card);
+				const ok = balance >= price;
+				btn.disabled = busy || !ok;
+				btn.textContent = ok ? "Coin bilan olish" : `Yana ${price - balance} coin kerak`;
+				card.classList.toggle("is-locked", !ok);
+			});
+		};
+
+		const link = $("[data-coin-link]", root)?.dataset.coinLink;
+		const copyBtn = $("[data-coin-copy]", root);
+		copyBtn?.addEventListener("click", async () => {
+			let ok = false;
+			try { await navigator.clipboard.writeText(link); ok = true; } catch {
+				const ta = Object.assign(document.createElement("textarea"), { value: link });
+				ta.style.cssText = "position:fixed;opacity:0";
+				document.body.append(ta);
+				ta.select();
+				try { ok = document.execCommand("copy"); } catch { /* nusxalab bo'lmadi */ }
+				ta.remove();
+			}
+			const label = $("span", copyBtn);
+			label.textContent = ok ? "Nusxalandi" : "Nusxalab bo‘lmadi";
+			copyBtn.classList.toggle("is-ok", ok);
+			clearTimeout(copyBtn._t);
+			copyBtn._t = setTimeout(() => { label.textContent = "Nusxalash"; copyBtn.classList.remove("is-ok"); }, 2000);
+		});
+		$("[data-coin-share]", root)?.addEventListener("click", async () => {
+			const text = `${root.dataset.name} do‘konida men bilan xarid qiling:`;
+			if (navigator.share) {
+				try { await navigator.share({ title: root.dataset.name, text, url: link }); } catch { /* bekor qilindi */ }
+				return;
+			}
+			window.open(`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`, "_blank", "noopener");
+		});
+
+		const addHistory = (nomi, price) => {
+			const list = $("[data-coin-hist]", root);
+			const el = (tag, cls, txt) => Object.assign(document.createElement(tag), { className: cls || "", textContent: txt || "" });
+			const li = el("li", "cn-row is-minus");
+			const ico = el("span", "cn-row__ico");
+			ico.setAttribute("aria-hidden", "true");
+			ico.innerHTML = '<svg><use href="#i-gift"/></svg>'; // o'zimizning o'zgarmas belgi, ma'lumot emas
+			const text = el("span", "cn-row__text");
+			const d = new Date();
+			const pad = (n) => String(n).padStart(2, "0");
+			text.append(el("b", "", nomi), el("small", "", `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`));
+			li.append(ico, text, el("span", "cn-row__amt", `−${price}`));
+			list.prepend(li);
+			$("[data-coin-hempty]", root).hidden = true;
+			$("[data-coin-hcount]", root).textContent = list.children.length;
+		};
+
+		$$("[data-coin-item]", root).forEach((card) => {
+			const btn = $("[data-coin-buy]", card);
+			const err = $("[data-coin-err]", card);
+			btn.addEventListener("click", async () => {
+				if (busy || btn.disabled) return;
+				const { nomi, tovar } = card.dataset;
+				const price = Number(card.dataset.coin);
+				err.hidden = true;
+				const yes = await confirmSheet({ title: `${nomi} — ${price} coin. Olasizmi?`, yes: "Ha, olaman", no: "Bekor qilish", tone: "ok" });
+				if (!yes) return;
+				busy = true;
+				render();
+				btn.disabled = true;
+				try {
+					const r = await api("coin_ol", { shop, tovar });
+					balance = Number(r.qoldiq);
+					card.classList.add("is-done");
+					btn.hidden = true;
+					$("[data-coin-done]", card).hidden = false;
+					addHistory(nomi, price);
+				} catch (e) {
+					err.textContent = e.message;
+					err.hidden = false;
+				} finally {
+					busy = false;
+					render();
+				}
+			});
+		});
+		render();
+	}
+
 	// ---------- Tovar sahifasidagi sharhlar: «Yana ko'rsatish» ----------
 	// Belgilash: macros.html review_block(). Kartalar faqat <template> nusxasi + textContent bilan to'ldiriladi (innerHTML yo'q) —
 	// sharh matnidagi <b>...</b> kabi belgilar sahifaga tag bo'lib tushmaydi.
@@ -1889,6 +1991,7 @@
 	initProfile();
 	initTabs();
 	initReviews();
+	initCoin();
 	initProductReviews();
 	initPayment();
 	initAddressEdit();

@@ -1,5 +1,5 @@
 {% extends "marketplace/templates/storefront/base.html" %}
-{% from "marketplace/templates/storefront/macros.html" import shop_top, login_panel, profile_side, order_row %}
+{% from "marketplace/templates/storefront/macros.html" import shop_top, login_panel, profile_side, order_row, coin_card %}
 
 {% block title %}{% autoescape true %}{{ "Profil" if customer else "Kirish" }} — {{ shop.shop_name }}{% endautoescape %}{% endblock %}
 {% block body_class %}page-profil pf-page layout-{{ shop.layout }}{% endblock %}
@@ -13,11 +13,13 @@
 	{% else %}
 	<h1 class="pf-title pf-mob">Profil</h1>
 	<div class="pf-grid">
-		{{ profile_side(base, me, initials, "", active_count, baholash_soni=baholanmagan_soni) }}
+		{{ coin_card(base, coin, "pf-mob") }}
+		{{ profile_side(base, me, initials, "", active_count, baholash_soni=baholanmagan_soni, coin=coin) }}
 
 		{# Noutbukda o'ng tomon: aktiv buyurtmalar va shaxsiy ma'lumotlar qisqacha. Telefonda — faqat menyu #}
 		<section class="pf-content pf-desk">
 			<h1 class="pf-title">Salom{% if me.first_name %}, {{ me.first_name }}{% endif %}!</h1>
+			{{ coin_card(base, coin) }}
 			<div class="pf-card">
 				<header class="pf-card__head">
 					<h2>Aktiv buyurtmalar</h2>

@@ -1493,3 +1493,146 @@ html.sf-noscroll, html.sf-noscroll body { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
 	.pf *, .gl-flow *, .gl-sheet * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* =====================================================================
+   Coin: Profildagi karta va /coin sahifasi (balans, referal havola, coin do'koni, tarix)
+   ===================================================================== */
+.pf-page { --cn-gold: #F5B531; --cn-gold-deep: #E08A12; }
+.pf-badge--coin { background: linear-gradient(135deg, var(--cn-gold), var(--cn-gold-deep)); color: #3a2400; }
+
+/* Profil kartasi */
+.cn-card {
+	position: relative; overflow: hidden; display: grid; gap: 6px;
+	padding: 18px; border-radius: var(--radius); color: #fff;
+	background: linear-gradient(135deg, var(--brand) 0%, color-mix(in srgb, var(--brand) 62%, #000) 100%);
+	box-shadow: 0 10px 28px color-mix(in srgb, var(--brand) 30%, transparent);
+	transition: transform .2s var(--pf-ease), box-shadow .2s;
+}
+.cn-card::after { content: ""; position: absolute; right: -60px; top: -70px; width: 190px; height: 190px; border-radius: 50%; border: 36px solid rgb(255 255 255 / .07); pointer-events: none; }
+.cn-card:active { transform: scale(.985); }
+@media (hover: hover) { .cn-card:hover { transform: translateY(-2px); } }
+.cn-card:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
+.cn-card__coin, .cn-hero__coin {
+	display: grid; place-items: center; border-radius: 50%; color: #4a2c00;
+	background: radial-gradient(circle at 32% 28%, #FFE08A 0%, var(--cn-gold) 45%, var(--cn-gold-deep) 100%);
+	box-shadow: inset 0 -3px 0 rgb(0 0 0 / .12), 0 4px 14px rgb(0 0 0 / .22);
+}
+.cn-card__coin { grid-row: span 2; width: 56px; height: 56px; }
+.cn-card__coin svg { width: 32px; height: 32px; }
+.cn-card__text { display: grid; gap: 4px; min-width: 0; }
+.cn-card__bal { font-size: 28px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.cn-card__sub { font-size: 14px; line-height: 1.4; opacity: .88; }
+
+.cn-steps i { font-style: normal; }
+.cn-card__go { display: inline-flex; align-items: center; gap: 6px; justify-self: start; margin-top: 12px; height: 38px; padding: 0 16px; border-radius: 19px; background: #fff; color: var(--brand); font-size: 14px; font-weight: 700; }
+.cn-card__go svg { width: 16px; height: 16px; transition: transform .2s var(--pf-ease); }
+@media (hover: hover) { .cn-card:hover .cn-card__go svg { transform: translateX(3px); } }
+.pf-content > .cn-card { margin-bottom: 16px; }
+.pf-grid > .cn-card.pf-mob { margin-bottom: 2px; }
+
+/* Sahifa tepasi (hero) */
+.cn-hero {
+	position: relative; overflow: hidden; display: grid; gap: 20px; margin-bottom: 18px; padding: 22px 18px 18px; border-radius: 24px; color: #fff;
+	background: linear-gradient(140deg, var(--brand) 0%, color-mix(in srgb, var(--brand) 58%, #000) 100%);
+	box-shadow: 0 16px 40px color-mix(in srgb, var(--brand) 28%, transparent);
+	animation: gl-step-in .4s var(--pf-ease) both;
+}
+.cn-hero::before { content: ""; position: absolute; right: -90px; top: -90px; width: 280px; height: 280px; border-radius: 50%; border: 50px solid rgb(255 255 255 / .06); pointer-events: none; }
+.cn-hero::after { content: ""; position: absolute; left: -70px; bottom: -110px; width: 240px; height: 240px; border-radius: 50%; background: rgb(255 255 255 / .05); pointer-events: none; }
+.cn-hero > * { position: relative; z-index: 1; }
+.cn-hero__main { display: grid; gap: 10px; align-content: start; }
+.cn-hero__label { font-size: 14px; font-weight: 500; opacity: .8; }
+.cn-hero__bal { display: flex; align-items: center; gap: 12px; }
+.cn-hero__coin { width: 52px; height: 52px; }
+.cn-hero__coin svg { width: 30px; height: 30px; }
+.cn-hero__bal b { font-size: 52px; line-height: 1; font-weight: 800; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.cn-hero__bal > span:last-child { align-self: flex-end; padding-bottom: 6px; font-size: 18px; font-weight: 600; opacity: .85; }
+.cn-hero__title { margin: 6px 0 0; max-width: 20ch; font-size: 22px; line-height: 1.22; font-weight: 700; letter-spacing: -.02em; }
+.layout-story .cn-hero__title { font-family: "Unbounded", "Onest", sans-serif; font-size: 18px; letter-spacing: -.01em; }
+.cn-hero__title em { font-style: normal; padding: 0 8px; border-radius: 8px; background: var(--cn-gold); color: #3a2400; white-space: nowrap; }
+.cn-hero__lead { margin: 0; font-size: 14.5px; line-height: 1.45; opacity: .82; }
+
+.cn-share { display: grid; gap: 12px; align-content: start; padding: 16px; border-radius: 18px; background: var(--surface); color: var(--ink); box-shadow: 0 8px 24px rgb(0 0 0 / .14); }
+.cn-share__label { font-size: 13px; font-weight: 600; color: var(--muted); }
+.cn-share__none { margin: 0; color: var(--muted); line-height: 1.45; }
+.cn-link { display: flex; align-items: center; gap: 10px; min-width: 0; height: 48px; padding: 0 14px; border-radius: 12px; background: var(--bg); border: 1px dashed color-mix(in srgb, var(--brand) 45%, var(--line)); }
+.cn-link svg { flex: none; width: 18px; height: 18px; color: var(--brand); }
+.cn-link__url { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.cn-share__btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cn-share__btns .gl-btn { height: 48px; padding: 0 12px; font-size: 15px; }
+.cn-share__btns svg { width: 19px; height: 19px; flex: none; }
+.cn-share .cn-btn-copy { background: var(--surface); color: var(--ink); border: 1.5px solid var(--line); }
+.cn-share .cn-btn-copy.is-ok { background: color-mix(in srgb, var(--pf-green) 12%, var(--surface)); border-color: var(--pf-green); color: var(--pf-green); }
+.cn-share .cn-btn-share { background: var(--cn-gold); color: #3a2400; }
+.cn-share .cn-btn-share:hover { filter: brightness(1.04); }
+.cn-steps { display: grid; gap: 10px; margin: 2px 0 0; padding: 14px 0 0; list-style: none; border-top: 1px solid var(--line); }
+.cn-steps li { display: flex; align-items: center; gap: 12px; font-size: 14.5px; line-height: 1.35; }
+.cn-steps span { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--brand) 12%, var(--surface)); color: var(--brand); font-size: 13px; font-weight: 700; }
+.cn-steps b { color: var(--brand); }
+
+/* Coin bilan olish */
+.cn-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.cn-grid:empty { display: none; }
+.cn-item { display: flex; flex-direction: column; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); transition: box-shadow .25s, transform .25s var(--pf-ease), border-color .25s; }
+@media (hover: hover) { .cn-item:hover { transform: translateY(-3px); box-shadow: var(--shadow); } }
+.cn-item__img { position: relative; aspect-ratio: 1 / 1; display: grid; place-items: center; background: var(--tile); color: var(--muted); overflow: hidden; }
+.cn-item__img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cn-item__img > svg { width: 38px; height: 38px; opacity: .6; }
+.cn-price { position: absolute; left: 10px; bottom: 10px; display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 12px 0 8px; border-radius: 15px; background: rgb(255 255 255 / .94); color: #3a2400; font-size: 14px; font-weight: 800; box-shadow: 0 2px 10px rgb(0 0 0 / .18); font-variant-numeric: tabular-nums; }
+.cn-price svg { width: 18px; height: 18px; padding: 2px; border-radius: 50%; background: var(--cn-gold); color: #4a2c00; }
+.cn-item__body { flex: 1; display: flex; flex-direction: column; gap: 6px; padding: 12px 12px 14px; }
+.cn-item__body h3 { margin: 0; font-size: 15.5px; line-height: 1.3; font-weight: 700; overflow-wrap: anywhere; }
+.cn-item__body > p:not([class]) { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.cn-buy { margin-top: auto; height: 46px; padding: 0 8px; font-size: 14px; line-height: 1.2; }
+.cn-buy[disabled] { opacity: 1; background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+.cn-item.is-locked .cn-item__img img { filter: saturate(.7); }
+.cn-err { margin: 2px 0 0; }
+.cn-err[hidden] { display: none; }
+.cn-done { display: flex; align-items: flex-start; gap: 8px; margin: auto 0 0; padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--pf-green) 12%, var(--surface)); color: var(--pf-green); font-size: 14px; font-weight: 600; line-height: 1.35; animation: gl-step-in .3s var(--pf-ease) both; }
+.cn-done[hidden] { display: none; }
+.cn-done svg { flex: none; width: 20px; height: 20px; margin-top: 1px; }
+.cn-item.is-done { border-color: var(--pf-green); }
+.sf-confirm--ok .sf-share__panel .sf-confirm__yes { background: var(--brand); }
+.sf-confirm--ok .sf-share__panel .sf-confirm__no { background: var(--bg); color: var(--ink); }
+
+/* Tarix */
+.cn-hist { padding: 6px 16px 10px; }
+.cn-sum { display: flex; align-items: center; gap: 10px; margin: 10px 0 6px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--brand) 8%, var(--surface)); font-size: 14.5px; }
+.cn-sum svg { flex: none; width: 20px; height: 20px; color: var(--brand); }
+.cn-sum b { font-variant-numeric: tabular-nums; }
+.cn-list { margin: 0; padding: 0; list-style: none; }
+.cn-list:empty { display: none; }
+.cn-row { display: flex; align-items: center; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--line); }
+.cn-row:last-child { border-bottom: 0; }
+.cn-row__ico { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--bg); color: var(--muted); }
+.cn-row__ico svg { width: 20px; height: 20px; }
+.cn-row.is-plus .cn-row__ico { background: color-mix(in srgb, var(--pf-green) 12%, var(--surface)); color: var(--pf-green); }
+.cn-row.is-minus .cn-row__ico { background: color-mix(in srgb, var(--pf-red) 10%, var(--surface)); color: var(--pf-red); }
+.cn-row__text { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.cn-row__text b { font-size: 15px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.cn-row__text small { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.cn-row__amt { flex: none; font-size: 18px; font-weight: 800; letter-spacing: -.01em; font-variant-numeric: tabular-nums; color: var(--muted); }
+.cn-row.is-plus .cn-row__amt { color: var(--pf-green); }
+.cn-row.is-minus .cn-row__amt { color: var(--pf-red); }
+.cn-hist .pf-empty[hidden] { display: none; }
+
+@media (min-width: 640px) {
+	.cn-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+}
+@media (min-width: 900px) {
+	.cn-card { padding: 24px 28px; grid-template-columns: 1fr auto; align-items: center; gap: 4px 20px; }
+	.cn-card__go { margin-top: 0; }
+	.cn-card__bal { font-size: 32px; }
+	.cn-hero { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 32px; align-items: center; padding: 36px 36px 36px 40px; border-radius: 28px; }
+	.cn-hero__bal b { font-size: 68px; }
+	.cn-hero__coin { width: 64px; height: 64px; }
+	.cn-hero__coin svg { width: 38px; height: 38px; }
+	.cn-hero__title { font-size: 28px; max-width: 18ch; }
+	.cn-hero__lead { font-size: 15.5px; }
+	.cn-share { padding: 22px; gap: 14px; }
+	.cn-hist { padding: 8px 24px 12px; }
+	.cn-item__body { padding: 14px 16px 16px; }
+}
+@media (min-width: 1100px) {
+	.cn-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

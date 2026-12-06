@@ -1,0 +1,74 @@
+{% extends "marketplace/templates/storefront/base.html" %}
+{% from "marketplace/templates/storefront/macros.html" import shop_top, login_panel, profile_side, coin_tovar_card, coin_tarix_row %}
+
+{% block title %}{% autoescape true %}Coin — {{ shop.shop_name }}{% endautoescape %}{% endblock %}
+{% block body_class %}page-coin pf-page layout-{{ shop.layout }}{% endblock %}
+
+{% block content %}{% autoescape true %}
+{{ shop_top(shop, base, customer, on_catalog=False) }}
+<main class="pf">
+	{% if not customer %}
+	{{ login_panel(shop, sms_auth, base) }}
+	{% else %}
+	<a class="pf-back pf-mob" href="{{ base }}/profil"><svg aria-hidden="true"><use href="#i-back"/></svg>Profil</a>
+	<div class="pf-grid" data-coin-page data-shop="{{ shop.name | e }}" data-balance="{{ sahifa.qoldiq }}" data-name="{{ shop.shop_name | e }}">
+		{{ profile_side(base, me, initials, "coin", active_count, desk_only=True, baholash_soni=baholanmagan_soni, coin=coin) }}
+		<section class="pf-content">
+			<h1 class="pf-title pf-desk">Coin</h1>
+
+			<div class="cn-hero">
+				<div class="cn-hero__main">
+					<span class="cn-hero__label">Sizning balansingiz</span>
+					<div class="cn-hero__bal"><span class="cn-hero__coin" aria-hidden="true"><svg><use href="#i-coin"/></svg></span><b data-coin-bal>{{ sahifa.qoldiq }}</b><span>coin</span></div>
+					<h2 class="cn-hero__title">Do‘stlaringizni taklif qiling — har bir yangi do‘st uchun <em>{{ referal_coin }} coin</em></h2>
+					<p class="cn-hero__lead">Yig‘ilgan coin evaziga {{ shop.shop_name | e }} do‘konidan sovg‘alar oling.</p>
+				</div>
+				<div class="cn-share">
+					{% if sahifa.havola %}
+					<span class="cn-share__label">Sizning havolangiz</span>
+					<div class="cn-link" data-coin-link="{{ sahifa.havola | e }}"><svg aria-hidden="true"><use href="#i-share"/></svg><span class="cn-link__url" dir="ltr">{{ sahifa.havola | e }}</span></div>
+					<div class="cn-share__btns">
+						<button type="button" class="gl-btn cn-btn-copy" data-coin-copy><svg aria-hidden="true"><use href="#i-copy"/></svg><span>Nusxalash</span></button>
+						<button type="button" class="gl-btn cn-btn-share" data-coin-share><svg aria-hidden="true"><use href="#i-tg"/></svg><span>Ulashish</span></button>
+					</div>
+					{% else %}
+					<p class="cn-share__none">Havolangiz hali tayyor emas. Tizimdan chiqib, qayta kiring — havola shu yerda paydo bo‘ladi.</p>
+					{% endif %}
+					<ol class="cn-steps">
+						<li><span>1</span>Havolani do‘stingizga yuboring</li>
+						<li><span>2</span>Do‘stingiz shu do‘konda ro‘yxatdan o‘tadi</li>
+						<li><span>3</span><i>Siz <b>+{{ referal_coin }} coin</b> olasiz</i></li>
+					</ol>
+				</div>
+			</div>
+
+			<div class="pf-tabs" role="tablist" aria-label="Coin" data-tabs data-hash-all="tarix">
+				<button type="button" role="tab" id="tab-olish" aria-controls="panel-olish" aria-selected="true" data-tab="olish">Coin bilan olish<small>{{ sahifa.tovarlar | length }}</small></button>
+				<button type="button" role="tab" id="tab-tarix" aria-controls="panel-tarix" aria-selected="false" data-tab="tarix">Tarix<small data-coin-hcount>{{ sahifa.tarix | length }}</small></button>
+			</div>
+
+			<section id="panel-olish" role="tabpanel" aria-labelledby="tab-olish" data-tab-panel="olish">
+				<div class="cn-grid">{% for t in sahifa.tovarlar %}{{ coin_tovar_card(t) }}{% endfor %}</div>
+				{% if not sahifa.tovarlar %}
+				<div class="pf-card pf-empty">
+					<span class="pf-empty__icon" aria-hidden="true"><svg><use href="#i-gift"/></svg></span>
+					<p>Hozircha coin bilan olinadigan tovar yo‘q</p>
+				</div>
+				{% endif %}
+			</section>
+
+			<section id="panel-tarix" role="tabpanel" aria-labelledby="tab-tarix" data-tab-panel="tarix" hidden>
+				<div class="pf-card cn-hist">
+					<p class="cn-sum"><svg aria-hidden="true"><use href="#i-users"/></svg><span>Taklif qilganlaringiz: <b>{{ sahifa.taklif_soni }}</b> (yangi <b>{{ sahifa.yangi_soni }}</b>)</span></p>
+					<ul class="cn-list" data-coin-hist>{% for h in sahifa.tarix %}{{ coin_tarix_row(h) }}{% endfor %}</ul>
+					<div class="pf-empty" data-coin-hempty{% if sahifa.tarix %} hidden{% endif %}>
+						<span class="pf-empty__icon" aria-hidden="true"><svg><use href="#i-coin"/></svg></span>
+						<p>Hali coin yo‘q. Havolani do‘stlaringizga yuboring</p>
+					</div>
+				</div>
+			</section>
+		</section>
+	</div>
+	{% endif %}
+</main>
+{% endautoescape %}{% endblock %}

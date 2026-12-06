@@ -182,3 +182,48 @@ def sotib_ol(customer, shop, coin_tovar):
 
 	murojaat._notify(lead)
 	return {"buyurtma": b.name, "qoldiq": balans - narx}
+
+
+# ---------------- Mijoz sahifasi ----------------
+
+
+def sahifa(customer, shop):
+	"""/s/<shop>/coin uchun ma'lumot. Mijozning shu do'kondagi Sayt Mijozi yo'q bo'lsa — qoldiq 0, ro'yxatlar bo'sh, havola None
+	(sahifa bo'sh holat bilan chiqadi; GET so'rovi hech narsa yaratmaydi)."""
+	m = frappe.db.get_value("Sayt Mijozi", {"shop": shop, "customer": customer}, ["name", "coin"], as_dict=True)
+	qoldiq = cint(m.coin) if m else 0
+	tovarlar = []
+	for t in frappe.get_all(
+		"Coin Tovar",
+		{"shop": shop, "faol": 1},
+		["name", "nomi", "rasm", "tavsif", "coin"],
+		order_by="coin asc, creation asc",
+	):
+		narx = cint(t.coin)
+		tovarlar.append(
+			{
+				"name": t.name, "nomi": t.nomi, "rasm": t.rasm or "", "tavsif": t.tavsif or "", "coin": narx,
+				"yetadi": qoldiq >= narx, "kerak": max(narx - qoldiq, 0),
+			}
+		)
+	tarix, taklif, yangi = [], 0, 0
+	if m:
+		for r in frappe.get_all(
+			"Coin Harakati",
+			{"sayt_mijozi": m.name},
+			["miqdor", "turi", "dost_telefon", "izoh", "creation"],
+			order_by="creation desc, name desc",
+		):
+			if r.turi in ("Referal", "Referal: oldin bor"):
+				taklif += 1
+				yangi += r.turi == "Referal"
+			tarix.append(
+				{
+					"miqdor": cint(r.miqdor), "turi": r.turi, "telefon": mask_phone(r.dost_telefon) if r.dost_telefon else "",
+					"sana": r.creation.strftime("%d.%m.%Y"), "izoh": r.izoh or "",
+				}
+			)
+	return {
+		"qoldiq": qoldiq, "havola": havola(m.name) if m else None, "tovarlar": tovarlar, "tarix": tarix,
+		"taklif_soni": taklif, "yangi_soni": yangi,
+	}

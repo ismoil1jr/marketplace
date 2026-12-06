@@ -301,7 +301,7 @@
 
 {# Profil menyusi: telefonda — Profil sahifasining o'zi, noutbukda — har bir profil sahifasida chapda (Uzum kabi).
    active: "orders" | "info" | "" ; desk_only — telefonda yashirin (ichki sahifalarda) #}
-{% macro profile_side(base, me, initials, active="", active_count=0, desk_only=False, baholash_soni=0) %}{% autoescape true %}
+{% macro profile_side(base, me, initials, active="", active_count=0, desk_only=False, baholash_soni=0, coin=0) %}{% autoescape true %}
 <aside class="pf-side{% if desk_only %} pf-side--desk{% endif %}" aria-label="Profil menyusi">
 	<a class="pf-me" href="{{ base }}/profil/malumotlar">
 		<span class="pf-avatar" aria-hidden="true">{% if initials %}{{ initials }}{% else %}<svg><use href="#i-user"/></svg>{% endif %}</span>
@@ -319,6 +319,12 @@
 			<span class="pf-ico"><svg><use href="#i-star"/></svg></span>
 			<span class="pf-nav__label">Buyurtmalarni baholash</span>
 			{% if baholash_soni %}<span class="pf-badge" title="Baholanmagan tovarlar" data-rv-badge>{{ baholash_soni }}</span>{% endif %}
+			<svg class="pf-chev" aria-hidden="true"><use href="#i-chev"/></svg>
+		</a>
+		<a class="pf-nav__a{% if active == 'coin' %} is-active{% endif %}" href="{{ base }}/coin"{% if active == 'coin' %} aria-current="page"{% endif %}>
+			<span class="pf-ico"><svg><use href="#i-coin"/></svg></span>
+			<span class="pf-nav__label">Coin</span>
+			<span class="pf-badge pf-badge--coin" title="Coin balansi" data-coin-badge>{{ coin or 0 }}</span>
 			<svg class="pf-chev" aria-hidden="true"><use href="#i-chev"/></svg>
 		</a>
 		<a class="pf-nav__a{% if active == 'info' %} is-active{% endif %}" href="{{ base }}/profil/malumotlar"{% if active == 'info' %} aria-current="page"{% endif %}>
@@ -404,3 +410,42 @@
 </section>
 {% endif %}
 {% endautoescape %}{% endmacro %}
+
+
+{# Coin bilan olinadigan tovar kartasi. Barcha matn «| e» bilan (admin yozgan). Holat (yetadi/kerak) JS tomonidan balansga qarab qayta hisoblanadi #}
+{% macro coin_tovar_card(t) %}{% autoescape true %}
+<article class="cn-item" data-coin-item data-tovar="{{ t.name | e }}" data-nomi="{{ t.nomi | e }}" data-coin="{{ t.coin }}">
+	<div class="cn-item__img">{% if t.rasm %}<img src="{{ t.rasm | e }}" alt="{{ t.nomi | e }}" width="480" height="480" loading="lazy" decoding="async">{% else %}<svg aria-hidden="true"><use href="#i-image"/></svg>{% endif %}<span class="cn-price"><svg aria-hidden="true"><use href="#i-coin"/></svg>{{ t.coin }} coin</span></div>
+	<div class="cn-item__body">
+		<h3>{{ t.nomi | e }}</h3>
+		{% if t.tavsif %}<p>{{ t.tavsif | e }}</p>{% endif %}
+		<p class="gl-err cn-err" role="alert" data-coin-err hidden></p>
+		<button type="button" class="gl-btn cn-buy" data-coin-buy{% if not t.yetadi %} disabled{% endif %}>{% if t.yetadi %}Coin bilan olish{% else %}Yana {{ t.kerak }} coin kerak{% endif %}</button>
+		<p class="cn-done" role="status" data-coin-done hidden><svg aria-hidden="true"><use href="#i-check"/></svg><span>Sotib oldingiz, menejerimiz siz bilan bog‘lanadi</span></p>
+	</div>
+</article>{% endautoescape %}
+{% endmacro %}
+
+{# Coin tarixi qatori: +5 (yashil) / +0 (kulrang) / −N (qizil) #}
+{% macro coin_tarix_row(h) %}{% autoescape true %}
+{% set m = h.miqdor | int %}
+<li class="cn-row {{ 'is-plus' if m > 0 else ('is-minus' if m < 0 else 'is-zero') }}">
+	<span class="cn-row__ico" aria-hidden="true"><svg><use href="#{{ 'i-users' if h.turi in ('Referal', 'Referal: oldin bor') else ('i-gift' if h.turi == 'Xarid' else 'i-coin') }}"/></svg></span>
+	<span class="cn-row__text">
+		<b>{% if h.turi == "Referal" %}{{ h.telefon | e }} ro‘yxatdan o‘tdi{% elif h.turi == "Referal: oldin bor" %}{{ h.telefon | e }} oldin ro‘yxatdan o‘tgan{% elif h.turi == "Xarid" %}{{ h.izoh | e }}{% elif h.turi == "Qaytarildi" %}Coin qaytarildi{% else %}Do‘kon tomonidan o‘zgartirildi{% endif %}</b>
+		<small>{{ h.sana | e }}</small>
+	</span>
+	<span class="cn-row__amt">{% if m > 0 %}+{{ m }}{% elif m < 0 %}−{{ -m }}{% else %}+0{% endif %}</span>
+</li>{% endautoescape %}
+{% endmacro %}
+
+{# Profildagi coin kartasi: telefonda menyu tepasida (pf-mob), noutbukda o'ng tomonda birinchi karta #}
+{% macro coin_card(base, coin, cls="") %}{% autoescape true %}
+<a class="cn-card {{ cls }}" href="{{ base }}/coin" data-coin-card>
+	<span class="cn-card__text">
+		<b class="cn-card__bal">🪙 <span data-coin-bal>{{ coin or 0 }}</span> coin</b>
+		<span class="cn-card__sub">Do‘stlarni taklif qiling — har bir yangi do‘st uchun 5 coin</span>
+	</span>
+	<span class="cn-card__go">Coin va tarix<svg aria-hidden="true"><use href="#i-arrow"/></svg></span>
+</a>{% endautoescape %}
+{% endmacro %}

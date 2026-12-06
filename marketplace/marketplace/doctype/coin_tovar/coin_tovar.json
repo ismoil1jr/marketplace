@@ -61,7 +61,8 @@
   }
  ],
  "links": [],
- "modified": "2026-12-06 14:00:00.000000",
+ "make_attachments_public": 1,
+ "modified": "2026-12-06 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Marketplace",
  "name": "Coin Tovar",

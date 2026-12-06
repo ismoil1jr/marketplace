@@ -411,6 +411,7 @@ def page_context(context):
 	context.me = profile(customer.customer) if customer else None
 	context.active, context.done = [], []
 	context.baholanmagan_soni = 0
+	context.coin = 0
 	if customer:
 		from marketplace import orders
 
@@ -422,5 +423,6 @@ def page_context(context):
 		from marketplace import sharh
 
 		context.baholanmagan_soni = len(sharh.baholanmagan(customer.customer, shop.name))
+		context.coin = cint(frappe.db.get_value("Sayt Mijozi", {"shop": shop.name, "customer": customer.customer}, "coin"))
 	context.active_count = len(context.active)
 	return shop, customer

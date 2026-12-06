@@ -12,7 +12,7 @@
 	{% else %}
 	<a class="pf-back pf-mob" href="{{ base }}/profil"><svg aria-hidden="true"><use href="#i-back"/></svg>Profil</a>
 	<div class="pf-grid">
-		{{ profile_side(base, me, initials, "orders", active_count, desk_only=True, baholash_soni=baholanmagan_soni) }}
+		{{ profile_side(base, me, initials, "orders", active_count, desk_only=True, baholash_soni=baholanmagan_soni, coin=coin) }}
 		<section class="pf-content">
 			<h1 class="pf-title">Buyurtmalarim</h1>
 			{# Uzum kabi: avval «Aktiv», keyin «Barcha buyurtmalar» (#barchasi). Barchada bekor qilingan va topshirilganlar ham (storefront.js initOrderTabs) #}

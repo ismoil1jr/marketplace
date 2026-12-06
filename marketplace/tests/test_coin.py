@@ -424,3 +424,75 @@ class CoinShopCase(UnitTestCase):
 		self.assertEqual((f.fieldtype, f.options), ("Link", "Coin Buyurtma"))
 
 
+
+
+class CoinPageCase(UnitTestCase):
+	"""Mijoz sahifasi: coin.sahifa() ma'lumotlari, Profil konteksti va ko'rsatishdagi escape."""
+
+	setUp = CoinCase.setUp
+	tearDown = CoinCase.tearDown
+
+	def test_sahifa_lists_history_and_products(self):
+		owner, cust = make_customer_member(self.shop, "+998900000401", coin=0)
+		coin.harakat(owner, 5, "Referal", dost_telefon="+998900000402")
+		coin.harakat(owner, 0, "Referal: oldin bor", dost_telefon="+998900000403")
+		make_coin_tovar(self.shop, coin=3)
+		make_coin_tovar(self.shop, coin=50)
+		make_coin_tovar(self.shop, coin=1, faol=0)
+		if self.other_shop:
+			make_coin_tovar(self.other_shop, coin=1)
+		s = coin.sahifa(cust, self.shop)
+		self.assertEqual(
+			set(s), {"qoldiq", "havola", "tovarlar", "tarix", "taklif_soni", "yangi_soni"}
+		)
+		self.assertEqual((s["qoldiq"], s["taklif_soni"], s["yangi_soni"]), (5, 2, 1))
+		self.assertEqual(
+			[(t["coin"], t["yetadi"], t["kerak"]) for t in s["tovarlar"]], [(3, True, 0), (50, False, 45)]
+		)
+		self.assertEqual(s["tarix"][0]["telefon"], "+998 90 *** ** 03")
+		self.assertIn("?ref=", s["havola"])
+
+	def test_sahifa_tarix_newest_first_with_date_and_xarid(self):
+		owner, cust = make_customer_member(self.shop, "+998900000404", coin=10)
+		coin.harakat(owner, -4, "Xarid", izoh="Sovg'a")
+		t = coin.sahifa(cust, self.shop)["tarix"]
+		self.assertEqual([(r["turi"], r["miqdor"]) for r in t], [("Xarid", -4), ("Admin", 10)])
+		self.assertEqual(t[0]["izoh"], "Sovg'a")
+		self.assertRegex(t[0]["sana"], r"^\d{2}\.\d{2}\.\d{4}$")
+
+	def test_sahifa_without_sayt_mijozi_is_empty(self):
+		cust = make_customer("+998900000405", "Coin yo'q")
+		make_coin_tovar(self.shop, coin=3)
+		s = coin.sahifa(cust, self.shop)
+		self.assertEqual((s["qoldiq"], s["havola"], s["tarix"], s["taklif_soni"], s["yangi_soni"]), (0, None, [], 0, 0))
+		self.assertEqual([(t["coin"], t["yetadi"], t["kerak"]) for t in s["tovarlar"]], [(3, False, 3)])
+
+	def test_page_context_has_coin_balance(self):
+		owner, cust = make_customer_member(self.shop, "+998900000406", coin=7)
+		ctx = frappe._dict()
+		frappe.form_dict.shop = self.shop
+		with patch("marketplace.phone_login.auth_context"), patch(
+			"marketplace.customers.current_customer", return_value=frappe._dict(customer=cust)
+		):
+			phone_login.page_context(ctx)
+		self.assertEqual(ctx.coin, 7)
+		with patch("marketplace.phone_login.auth_context"), patch(
+			"marketplace.customers.current_customer", return_value=None
+		):
+			ctx2 = frappe._dict()
+			phone_login.page_context(ctx2)
+		self.assertEqual(ctx2.coin, 0)
+
+	def test_macros_escape_admin_and_user_text(self):
+		evil = "<script>x</script>"
+		out = frappe.render_template(
+			'{% from "marketplace/templates/storefront/macros.html" import coin_tovar_card, coin_tarix_row %}'
+			"{{ coin_tovar_card(t) }}{{ coin_tarix_row(h) }}",
+			{
+				"t": {"name": "CT-1", "nomi": evil, "tavsif": evil, "rasm": "", "coin": 3, "yetadi": True, "kerak": 0},
+				"h": {"miqdor": -3, "turi": "Xarid", "telefon": "", "sana": "01.01.2026", "izoh": evil},
+			},
+		)
+		self.assertNotIn("<script>x", out)
+		self.assertIn("&lt;script&gt;x&lt;/script&gt;", out)
+		self.assertIn("i-image", out)  # rasm yo'q — placeholder

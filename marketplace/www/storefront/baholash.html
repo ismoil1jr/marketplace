@@ -69,7 +69,7 @@
 	{% else %}
 	<a class="pf-back pf-mob" href="{{ base }}/profil"><svg aria-hidden="true"><use href="#i-back"/></svg>Profil</a>
 	<div class="pf-grid" data-reviews data-shop="{{ shop.name }}" data-base="{{ base }}" data-limit="{{ tahrir_limit }}">
-		{{ profile_side(base, me, initials, "baholash", active_count, desk_only=True, baholash_soni=baholanmagan | length) }}
+		{{ profile_side(base, me, initials, "baholash", active_count, desk_only=True, baholash_soni=baholanmagan | length, coin=coin) }}
 		<section class="pf-content">
 			<h1 class="pf-title">Buyurtmalarni baholash</h1>
 			<div class="pf-tabs" role="tablist" aria-label="Baholash" data-tabs data-hash-all="izohlar">
