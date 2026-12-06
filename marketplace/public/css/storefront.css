@@ -1394,6 +1394,8 @@ html.sf-noscroll, html.sf-noscroll body { overflow: hidden; }
 /* Sharh yuborilgach: rahmat kartasi */
 .rv-thanks { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; border-color: color-mix(in srgb, var(--ok) 35%, var(--line)); background: color-mix(in srgb, var(--ok) 8%, var(--surface)); }
 .rv-thanks[hidden] { display: none; }
+.rv-thanks:focus { outline: 0; }
+.rv-thanks { scroll-margin-top: 90px; }
 .rv-thanks.is-in { animation: gl-step-in .3s var(--pf-ease) both; }
 .rv-thanks__icon { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--ok); color: #fff; }
 .rv-thanks__icon svg { width: 22px; height: 22px; }

@@ -45,6 +45,9 @@
 		return m.ws && q >= m.wsmin ? m.ws : m.price || 0;
 	};
 
+	// URLSearchParams.size eski Safari (iOS <=16) va WebView'larda yo'q — toString() bilan tekshiramiz
+	const queryOf = (params) => { const q = params.toString(); return q ? `?${q}` : ""; };
+
 	const cart = {
 		all: () => store.get(CART_KEY, {}),
 		qty: (code) => cart.all()[code] || 0,
@@ -143,9 +146,13 @@
 		});
 
 		const lines = $("[data-side-lines]");
+		// Ma'lumoti (nom/narx) hali yo'q kodlar: boshqa oynada qo'shilgan variant, sotuvchi havolasi — serverdan olinadi
+		const missing = Object.keys(items).filter((code) => !meta[code]);
+		if (missing.length) ensureMeta(missing);
 		if (lines) {
 			const rows = Object.entries(items).filter(([code]) => meta[code]);
-			lines.innerHTML = rows.length ? "" : '<p class="sf-muted">Savat bo‘sh</p>';
+			// Savatda narsa bor ekan «Savat bo'sh» demaymiz: ma'lumot kelguncha yuklanyapti deymiz
+			lines.innerHTML = rows.length ? "" : count ? '<p class="sf-muted" data-side-loading>Savat yuklanmoqda…</p>' : '<p class="sf-muted">Savat bo‘sh</p>';
 			for (const [code, q] of rows) {
 				const m = meta[code];
 				const row = document.createElement("a");
@@ -164,8 +171,43 @@
 				row.append(img, text, price);
 				lines.append(row);
 			}
-			$("[data-side-total]").hidden = !rows.length;
+			$("[data-side-total]").hidden = !rows.length || !!missing.length;
 		}
+	}
+
+	// Savatdagi, lekin nomi/narxi noma'lum kodlar uchun get_cart (savat sahifasidagi bilan bir xil) — bir marta, takrorlanmaydi
+	let metaBusy = false;
+	const metaTried = new Set();
+	async function ensureMeta(codes) {
+		if (metaBusy || $("[data-cart-lines]") || !($("[data-side-lines]") || $("[data-cartbar]"))) return;
+		const key = codes.slice().sort().join("|");
+		if (metaTried.has(key)) return;
+		metaTried.add(key);
+		metaBusy = true;
+		try {
+			const lines = Object.entries(cart.all()).map(([code, qty]) => ({ code, qty }));
+			const url = `/api/method/marketplace.api.get_cart?shop=${encodeURIComponent(SF.shop)}&lines=${encodeURIComponent(JSON.stringify(lines))}`;
+			const res = await fetch(url, { headers: { Accept: "application/json" } });
+			if (!res.ok) throw new Error(res.status);
+			const data = (await res.json()).message;
+			const fresh = {};
+			for (const l of data.lines) {
+				if (l.qty > 0) fresh[l.code] = l.qty;
+				meta[l.code] = { name: l.name, price: l.retail_price ?? l.price, thumb: l.thumb, variant: l.variant, ws: l.wholesale_price, wsmin: l.wholesale_min };
+			}
+			store.set(META_KEY, meta);
+			// Serverda yo'q yoki tugagan tovarlar savatdan olinadi (savat sahifasidagidek); soni o'zgargan bo'lsa ham yangilanadi
+			const now = cart.all();
+			for (const code of codes) if (!(code in fresh)) delete now[code];
+			store.set(CART_KEY, now);
+		} catch { /* internet yo'q: «yuklanyapti» qoladi, keyingi o'zgarishda qayta uriniladi */ metaTried.delete(key); metaBusy = false; return; }
+		metaBusy = false;
+		renderCartSummary();
+	}
+	// Boshqa oynada savat o'zgarsa: u yerda saqlangan nom/narx ham olinadi
+	function onCartStorage() {
+		Object.assign(meta, store.get(META_KEY, {}));
+		renderCartSummary();
 	}
 
 	// ---------- C shablon: qatordagi "Qo'shish" → son tanlagich ----------
@@ -330,12 +372,18 @@
 		}
 
 		// Tanlangan kategoriya havolada (?kategoriya=Telefon): sahifa yangilansa ham, havola yuborilsa ham shu kategoriya ochiladi
-		const known = new Set([...Object.keys(cats), ...Object.values(cats).flat(), ...$$("button[data-group]").map((b) => b.dataset.group)]);
+		const known = new Set([...Object.keys(cats), ...Object.values(cats).flat(), ...$$("button[data-group]").map((b) => b.dataset.group)].filter((g) => g && !g.startsWith("__")));
+		const initParams = new URLSearchParams(location.search);
+		// Havola holatga mos: kategoriya va qidiruv ikkalasi ham (eski ?q= yangilanganda qayta chiqib qolmasin)
+		function syncUrl() {
+			const params = new URLSearchParams(location.search);
+			if (state.group && !state.group.startsWith("__")) params.set("kategoriya", state.group); else params.delete("kategoriya");
+			if (state.q) params.set("q", state.q); else params.delete("q");
+			history.replaceState(history.state, "", location.pathname + queryOf(params) + location.hash);
+		}
 		function setGroup(group) {
 			state.group = group;
-			const params = new URLSearchParams(location.search);
-			if (group && !group.startsWith("__")) params.set("kategoriya", group); else params.delete("kategoriya");
-			history.replaceState(history.state, "", location.pathname + (params.size ? `?${params}` : "") + location.hash);
+			syncUrl();
 			const top = group && !group.startsWith("__") ? pathOf(group)[0] : group;
 			$$("button[data-group]").forEach((b) => b.classList.toggle("is-active", b.dataset.group === top));
 			renderSub(group);
@@ -351,8 +399,8 @@
 			})
 		);
 
-		const g0 = new URLSearchParams(location.search).get("kategoriya");
-		if (g0 && known.has(g0)) setGroup(g0);
+		const g0 = initParams.get("kategoriya");
+		if (g0 && known.has(g0)) setGroup(g0); else if (g0 !== null) syncUrl(); // noma'lum qiymat havolada qolmasin
 
 		let t;
 		$$("[data-search]").forEach((input) =>
@@ -362,15 +410,17 @@
 					state.q = input.value.trim().toLowerCase();
 					$$("[data-search]").forEach((other) => other !== input && (other.value = input.value));
 					apply();
+					syncUrl();
 				}, 120);
 			})
 		);
 		// Tovar sahifasidagi qidiruvdan kelgan (?q=...): so'z qidiruvga yoziladi, ko'rinib turgan maydon fokuslanadi
-		const q0 = new URLSearchParams(location.search).get("q");
+		const q0 = initParams.get("q");
 		if (q0 !== null) {
 			$$("[data-search]").forEach((input) => (input.value = q0));
 			state.q = q0.trim().toLowerCase();
 			if (state.q) apply();
+			syncUrl();
 			const hiddenBox = $("[data-search-box][hidden]");
 			if (hiddenBox) hiddenBox.hidden = false;
 			const visible = $$("[data-search]").find((input) => input.offsetParent !== null);
@@ -814,7 +864,7 @@
 			else setQty(1);
 		});
 		// Boshqa oynada savat o'zgarsa yoki savatdan «orqaga» qaytilsa ham soni to'g'ri tursin
-		window.addEventListener("storage", (e) => { if (e.key === CART_KEY) { renderCartSummary(); syncBuy(); } });
+		window.addEventListener("storage", (e) => { if (e.key === CART_KEY) { onCartStorage(); syncBuy(); } });
 		window.addEventListener("pageshow", () => { renderCartSummary(); syncBuy(); });
 		syncBuy();
 	}
@@ -922,6 +972,7 @@
 				if (data.pending && data.pending.state !== "pending") store.set(PENDING_KEY, null);
 				render(data);
 			} catch {
+				if (seq !== loadSeq) return; // eski so'rovning xatosi yangi chizilgan savatni buzmasin
 				box.innerHTML = '<p class="sf-muted sf-center sf-pad">Savatni yuklab bo‘lmadi. Internetni tekshirib, sahifani yangilang.</p>';
 			}
 		}
@@ -1821,6 +1872,10 @@
 			$("[data-rv-thanks-text]", thanks).textContent = edited ? "Izohingiz yangilandi." : "Izohingiz biz uchun juda muhim va qadrli.";
 			thanks.hidden = false;
 			thanks.classList.remove("is-in"); void thanks.offsetWidth; thanks.classList.add("is-in");
+			// Yuborilgan karta o'chadi, ro'yxat pastida bo'lsa rahmat ekrandan tashqarida qoladi: ko'rsatamiz va fokus beramiz
+			const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+			thanks.scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" });
+			thanks.focus({ preventScroll: true });
 			clearTimeout(thanksTimer);
 			thanksTimer = setTimeout(() => { thanks.hidden = true; }, 12000);
 		};
@@ -2011,7 +2066,7 @@
 			if (code) cart.add(code.trim(), Math.max(1, parseInt(qty, 10) || 1));
 		}
 		params.delete("cart");
-		history.replaceState(null, "", location.pathname + (params.size ? `?${params}` : "") + location.hash);
+		history.replaceState(null, "", location.pathname + queryOf(params) + location.hash);
 	}
 
 	// ---------- Karusel: 5 soniyada o'zi aylanadi, barmoq bilan surilsa to'xtaydi ----------
@@ -2079,5 +2134,5 @@
 	initAddressEdit();
 
 	// Boshqa tabda savat o'zgarsa, bu yerda ham yangilansin
-	window.addEventListener("storage", (e) => e.key === CART_KEY && renderCartSummary());
+	window.addEventListener("storage", (e) => e.key === CART_KEY && onCartStorage());
 })();
