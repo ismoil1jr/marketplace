@@ -28,13 +28,18 @@ try:
             assert pg.locator("[data-rv-count='done']").inner_text() == "1"
             pg.locator("#tab-done").click(); assert th.is_visible()
             d = pg.locator("[data-rv-done]").first
-            th.locator("[data-rv-thanks-close]").click(); assert th.is_hidden()
+            th.locator("[data-rv-thanks-close]").focus(); th.locator("[data-rv-thanks-close]").click(); assert th.is_hidden()
+            assert pg.evaluate("document.activeElement.getAttribute('role')") == "tab", "yopilgach fokus tabga o'tmadi"
             d.locator("[data-rv-edit]").click(); d.locator("[data-star='4']").click(); d.locator("textarea").fill("Yangilandi")
             d.locator("[data-rv-submit]").click()
             th.wait_for(state="visible", timeout=5000); pg.wait_for_timeout(900)
             assert th.locator("p").text_content() == UPD and pg.evaluate(IN_VIEW)
             assert "yana 1 marta" in d.locator("[data-rv-edit]").inner_text()
             pg.screenshot(path=str(h.SHOTS / f"thanks_{w}_edit.png"))
+            if w == 1440:                                          # fokus/sichqoncha ustida bo'lsa 12 s dan keyin ham yashirilmaydi
+                th.hover(); pg.wait_for_timeout(13500); assert th.is_visible(), "fokus/hover paytida yashirildi"
+                pg.mouse.move(5, 5); pg.evaluate("document.activeElement.blur()"); pg.wait_for_timeout(3800)
+                assert th.is_hidden(), "fokus/hover ketgach yashirilmadi"
             assert not errs, errs
             ctx.close()
         br.close()

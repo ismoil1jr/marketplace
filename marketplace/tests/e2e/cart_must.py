@@ -31,9 +31,16 @@ try:
         assert MSG in hint.inner_text()
         pg2.evaluate(f"(()=>{{const c=JSON.parse(localStorage.getItem('{KEY}')||'{{}}');c['{MUST}']=1;localStorage.setItem('{KEY}',JSON.stringify(c))}})()")
         pg.wait_for_function("!document.querySelector('[data-checkout-btn]').disabled", timeout=5000)   # 4) boshqa oynada qo'shildi
-        pg.locator(f".sf-swipe[data-code='{MUST}'] .sf-line__trash").click()   # 5) shu sahifada olib tashlash (5 s qaytarish oynasi)
-        pg.wait_for_function("document.querySelector('[data-checkout-btn]').disabled", timeout=9000)
-        assert MSG in hint.inner_text()
+        trash = f".sf-swipe[data-code='{MUST}'] .sf-line__trash"
+        pg.locator(trash).click()                                         # 5) shu sahifada olib tashlash (5 s qaytarish oynasi):
+        pg.wait_for_function("document.querySelector('[data-checkout-btn]').disabled", timeout=1500)   # «To'lovga o'tish» DARHOL yopiladi
+        assert MSG in hint.inner_text() and hint.is_visible()
+        pg.locator(".sf-undo__btn").click()                               # «Qaytarish» — yana ochiladi
+        pg.wait_for_function("!document.querySelector('[data-checkout-btn]').disabled", timeout=1500)
+        assert hint.is_hidden()
+        pg.locator(trash).click()                                         # qayta olib tashlash va 5 soniya kutish — yopiq qoladi
+        pg.wait_for_function("document.querySelector('[data-checkout-btn]').disabled", timeout=1500)
+        pg.wait_for_timeout(5800); assert btn.is_disabled() and MSG in hint.inner_text()
         r = pg.evaluate("""async (o) => { const res = await fetch('/api/method/marketplace.api.place_order', {method:'POST',
             headers:{'Content-Type':'application/json','X-Frappe-CSRF-Token':SF.csrf},
             body: JSON.stringify({shop:o.shop, lines:[{code:o.code, qty:1}], delivery_method:'Kuryer', address:'Toshkent test manzil'})});

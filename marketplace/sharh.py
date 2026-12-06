@@ -55,6 +55,8 @@ def _yetkazilgan(customer, shop):
 		left join `tabItem` t on t.name = coalesce(i.variant_of, soi.item_code)
 		where so.docstatus = 1 and so.customer = %(customer)s and so.shop = %(shop)s
 			and ifnull(so.payment_status, '') != 'Bekor'
+			and ifnull(so.payment_method, '') != 'Coin'
+			and ifnull(i.mp_coin_sovga, 0) = 0 and ifnull(t.mp_coin_sovga, 0) = 0
 			and (so.mp_delivered_at is not null or so.per_delivered >= 100 or so.status in ('Completed', 'To Bill'))
 		order by vaqt desc, so.creation desc
 		""",

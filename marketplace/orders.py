@@ -228,11 +228,19 @@ def mandatory_status(shop, customer, codes):
 	mandatory = mandatory_items(shop.name)
 	if not mandatory:
 		return {"required": False}
-	in_cart = set(codes) | set(
-		frappe.get_all("Item", filters={"name": ["in", list(codes) or [""]], "variant_of": ["is", "set"]}, pluck="variant_of")
+	template_of = dict(
+		frappe.get_all("Item", filters={"name": ["in", list(codes) or [""]]}, fields=["name", "variant_of"], as_list=True)
 	)
+	in_cart = set(codes) | {v for v in template_of.values() if v}
 	bought = mandatory_bought(shop.name, customer.phone, mandatory) if customer else {}
 	catalog = {p["code"]: p for p in storefront.get_catalog(shop)["items"]}
+	# Savatdagi qaysi qatorlar majburiy tovarni ta'minlayapti ({qator: andoza}): brauzer qatorni olib tashlash oynasida
+	# (5 soniya) «To'lovga o'tish»ni darhol yopishi uchun
+	must_codes = {
+		c: (template_of.get(c) or c)
+		for c in codes
+		if (template_of.get(c) or c) in mandatory and (template_of.get(c) or c) not in bought and (template_of.get(c) or c) in catalog
+	}
 	todo = [c for c in mandatory if c not in in_cart and c not in bought and c in catalog]
 	# Qoldiq jonli (katalog keshi 5 daqiqagacha eski bo'lishi mumkin): endigina tugagan tovarni so'rab, mijozni
 	# qotirib qo'ymaymiz — savat ham qoldiqni jonli tekshiradi
@@ -244,7 +252,7 @@ def mandatory_status(shop, customer, codes):
 		for c in todo
 		if catalog[c].get("stock_qty") is None or live.get(c, 0) > 0
 	]
-	return {"required": bool(items), "logged_in": bool(customer), "items": items, "call_center": shop.get("phone")}
+	return {"required": bool(items), "logged_in": bool(customer), "items": items, "call_center": shop.get("phone"), "must_codes": must_codes}
 
 
 def _create_sales_order(shop, cart, delivery_method, address, customer):

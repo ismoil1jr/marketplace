@@ -512,7 +512,7 @@ class CoinPageCase(UnitTestCase):
 			make_coin_tovar(self.other_shop, coin=1)
 		s = coin.sahifa(cust, self.shop)
 		self.assertEqual(
-			set(s), {"qoldiq", "havola", "tovarlar", "tarix", "taklif_soni", "yangi_soni"}
+			set(s), {"qoldiq", "havola", "tovarlar", "tarix", "taklif_soni", "yangi_soni", "referal_coin"}
 		)
 		self.assertEqual((s["qoldiq"], s["taklif_soni"], s["yangi_soni"]), (5, 2, 1))
 		self.assertEqual(
@@ -602,7 +602,8 @@ class CoinKodCase(UnitTestCase):
 			'{% from "marketplace/templates/storefront/macros.html" import coin_tarix_row %}{{ coin_tarix_row(h) }}',
 			{"h": {"miqdor": 5, "turi": "Referal", "telefon": coin.mask_phone("+998900000502"), "sana": "01.01.2026", "izoh": ""}},
 		)
-		self.assertIn("+998 90 *** ** 02 ro‘yxatdan o‘tdi", out)
+		self.assertIn("+998 90 *** ** 02", out)
+		self.assertIn("Yangi mijoz", out)
 
 
 class ReferalHisobotCase(UnitTestCase):

@@ -1,5 +1,5 @@
 {% extends "marketplace/templates/storefront/base.html" %}
-{% from "marketplace/templates/storefront/macros.html" import shop_top, login_panel, profile_side, coin_tovar_card, coin_tarix_row %}
+{% from "marketplace/templates/storefront/macros.html" import shop_top, login_panel, profile_side, coin_tovar_card, coin_tarix_row, coin_stats %}
 
 {% block title %}{% autoescape true %}Coin — {{ shop.shop_name }}{% endautoescape %}{% endblock %}
 {% block body_class %}page-coin pf-page layout-{{ shop.layout }}{% endblock %}
@@ -20,7 +20,9 @@
 				<div class="cn-hero__main">
 					<span class="cn-hero__label">Sizning balansingiz</span>
 					<div class="cn-hero__bal"><span class="cn-hero__coin" aria-hidden="true"><svg><use href="#i-coin"/></svg></span><b data-coin-bal>{{ sahifa.qoldiq }}</b><span>coin</span></div>
-					<h2 class="cn-hero__title">Do‘stlaringizni taklif qiling — har bir yangi do‘st uchun <em>{{ referal_coin }} coin</em></h2>
+					{# Referal statistikasi har doim ko'rinadi (nol bo'lsa ham) #}
+					{{ coin_stats(sahifa) }}
+					<h2 class="cn-hero__title"><span class="cn-t-long">Do‘stlaringizni taklif qiling — har bir yangi do‘st uchun <em>{{ referal_coin }} coin</em></span><span class="cn-t-short">Do‘st taklif qiling: <em>+{{ referal_coin }} coin</em></span></h2>
 					<p class="cn-hero__lead">Yig‘ilgan coin evaziga {{ shop.shop_name | e }} do‘konidan sovg‘alar oling.</p>
 				</div>
 				<div class="cn-share">
@@ -36,11 +38,15 @@
 					<button type="button" class="gl-btn cn-btn-join" data-coin-join><span>Havolamni olish</span></button>
 					<p class="gl-err cn-err" role="alert" data-coin-join-err hidden></p>
 					{% endif %}
-					<ol class="cn-steps">
-						<li><span>1</span>Havolani do‘stingizga yuboring</li>
-						<li><span>2</span>Do‘stingiz shu do‘konda ro‘yxatdan o‘tadi</li>
-						<li><span>3</span><i>Siz <b>+{{ referal_coin }} coin</b> olasiz</i></li>
-					</ol>
+					{# Telefonda yig'ilgan («Qanday ishlaydi?»), noutbukda doim ochiq (storefront.js initCoin) #}
+					<details class="cn-how" data-coin-how>
+						<summary>Qanday ishlaydi?</summary>
+						<ol class="cn-steps">
+							<li><span>1</span>Havolani do‘stingizga yuboring</li>
+							<li><span>2</span>Do‘stingiz shu do‘konda ro‘yxatdan o‘tadi</li>
+							<li><span>3</span><i>Siz <b>+{{ referal_coin }} coin</b> olasiz</i></li>
+						</ol>
+					</details>
 				</div>
 			</div>
 
@@ -61,7 +67,6 @@
 
 			<section id="panel-tarix" role="tabpanel" aria-labelledby="tab-tarix" data-tab-panel="tarix" hidden>
 				<div class="pf-card cn-hist">
-					<p class="cn-sum"><svg aria-hidden="true"><use href="#i-users"/></svg><span>Taklif qilganlaringiz: <b>{{ sahifa.taklif_soni }}</b> (yangi <b>{{ sahifa.yangi_soni }}</b>)</span></p>
 					<ul class="cn-list" data-coin-hist>{% for h in sahifa.tarix %}{{ coin_tarix_row(h) }}{% endfor %}</ul>
 					<div class="pf-empty" data-coin-hempty{% if sahifa.tarix %} hidden{% endif %}>
 						<span class="pf-empty__icon" aria-hidden="true"><svg><use href="#i-coin"/></svg></span>

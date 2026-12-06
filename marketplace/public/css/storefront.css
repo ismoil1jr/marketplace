@@ -1634,47 +1634,48 @@ html.sf-noscroll, html.sf-noscroll body { overflow: hidden; }
 
 /* Sahifa tepasi (hero) */
 .cn-hero {
-	position: relative; overflow: hidden; display: grid; gap: 20px; margin-bottom: 18px; padding: 22px 18px 18px; border-radius: 24px; color: #fff;
+	position: relative; overflow: hidden; display: grid; gap: 12px; margin-bottom: 8px; padding: 14px 14px 12px; border-radius: 20px; color: #fff;
 	background: linear-gradient(140deg, var(--brand) 0%, color-mix(in srgb, var(--brand) 58%, #000) 100%);
-	box-shadow: 0 16px 40px color-mix(in srgb, var(--brand) 28%, transparent);
+	box-shadow: 0 6px 16px color-mix(in srgb, var(--brand) 18%, transparent);
 	animation: gl-step-in .4s var(--pf-ease) both;
 }
 .cn-hero::before { content: ""; position: absolute; right: -90px; top: -90px; width: 280px; height: 280px; border-radius: 50%; border: 50px solid rgb(255 255 255 / .06); pointer-events: none; }
 .cn-hero::after { content: ""; position: absolute; left: -70px; bottom: -110px; width: 240px; height: 240px; border-radius: 50%; background: rgb(255 255 255 / .05); pointer-events: none; }
 .cn-hero > * { position: relative; z-index: 1; }
-.cn-hero__main { display: grid; gap: 10px; align-content: start; }
-.cn-hero__label { font-size: 14px; font-weight: 500; opacity: .8; }
-.cn-hero__bal { display: flex; align-items: center; gap: 12px; }
-.cn-hero__coin { width: 52px; height: 52px; }
-.cn-hero__coin svg { width: 30px; height: 30px; }
-.cn-hero__bal b { font-size: 52px; line-height: 1; font-weight: 800; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
-.cn-hero__bal > span:last-child { align-self: flex-end; padding-bottom: 6px; font-size: 18px; font-weight: 600; opacity: .85; }
-.cn-hero__title { margin: 6px 0 0; max-width: 20ch; font-size: 22px; line-height: 1.22; font-weight: 700; letter-spacing: -.02em; }
-.layout-story .cn-hero__title { font-family: "Unbounded", "Onest", sans-serif; font-size: 18px; letter-spacing: -.01em; }
+.cn-hero__main { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.cn-hero__label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.cn-hero__bal { display: flex; align-items: center; gap: 10px; }
+.cn-hero__coin { width: 40px; height: 40px; }
+.cn-hero__coin svg { width: 24px; height: 24px; }
+.cn-hero__bal b { font-size: 40px; line-height: 1; font-weight: 800; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.cn-hero__bal > span:last-child { align-self: flex-end; padding-bottom: 4px; font-size: 17px; font-weight: 600; opacity: .85; }
+.cn-hero__title { margin: 0; max-width: 24ch; font-size: 17px; line-height: 1.25; font-weight: 700; letter-spacing: -.02em; }
+.layout-story .cn-hero__title { font-family: "Unbounded", "Onest", sans-serif; font-size: 15px; letter-spacing: -.01em; }
 .cn-hero__title em { font-style: normal; padding: 0 8px; border-radius: 8px; background: var(--cn-gold); color: #3a2400; white-space: nowrap; }
-.cn-hero__lead { margin: 0; font-size: 14.5px; line-height: 1.45; opacity: .82; }
+.cn-hero__lead { display: none; margin: 0; font-size: 14.5px; line-height: 1.45; opacity: .82; }
 
-.cn-share { display: grid; gap: 12px; align-content: start; padding: 16px; border-radius: 18px; background: var(--surface); color: var(--ink); box-shadow: 0 8px 24px rgb(0 0 0 / .14); }
-.cn-share__label { font-size: 13px; font-weight: 600; color: var(--muted); }
+.cn-share { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; min-width: 0; padding: 12px; border-radius: 16px; background: var(--surface); color: var(--ink); box-shadow: 0 8px 24px rgb(0 0 0 / .14); }
+.cn-share__label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .cn-share__none { margin: 0; color: var(--muted); line-height: 1.45; }
 .cn-share .cn-btn-join { height: 52px; }
-.cn-link { display: flex; align-items: center; gap: 10px; min-width: 0; height: 48px; padding: 0 14px; border-radius: 12px; background: var(--bg); border: 1px dashed color-mix(in srgb, var(--brand) 45%, var(--line)); }
+.cn-link { display: flex; align-items: center; gap: 10px; min-width: 0; height: 46px; padding: 0 12px; border-radius: 12px; background: var(--bg); border: 1px dashed color-mix(in srgb, var(--brand) 45%, var(--line)); }
 .cn-link svg { flex: none; width: 18px; height: 18px; color: var(--brand); }
 .cn-link__url { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.cn-share__btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cn-share__btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .cn-share__btns .gl-btn { height: 48px; padding: 0 12px; font-size: 15px; }
 .cn-share__btns svg { width: 19px; height: 19px; flex: none; }
 .cn-share .cn-btn-copy { background: var(--surface); color: var(--ink); border: 1.5px solid var(--line); }
 .cn-share .cn-btn-copy.is-ok { background: color-mix(in srgb, var(--pf-green) 12%, var(--surface)); border-color: var(--pf-green); color: var(--pf-green); }
 .cn-share .cn-btn-share { background: var(--cn-gold); color: #3a2400; }
 .cn-share .cn-btn-share:hover { filter: brightness(1.04); }
-.cn-steps { display: grid; gap: 10px; margin: 2px 0 0; padding: 14px 0 0; list-style: none; border-top: 1px solid var(--line); }
+.cn-steps { display: grid; gap: 10px; margin: 0; padding: 4px 0 4px; list-style: none; }
 .cn-steps li { display: flex; align-items: center; gap: 12px; font-size: 14.5px; line-height: 1.35; }
 .cn-steps span { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--brand) 12%, var(--surface)); color: var(--brand); font-size: 13px; font-weight: 700; }
 .cn-steps b { color: var(--brand); }
 
 /* Coin bilan olish */
-.cn-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.cn-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@media (min-width: 360px) { .cn-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .cn-grid:empty { display: none; }
 .cn-item { display: flex; flex-direction: column; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); transition: box-shadow .25s, transform .25s var(--pf-ease), border-color .25s; }
 @media (hover: hover) { .cn-item:hover { transform: translateY(-3px); box-shadow: var(--shadow); } }
@@ -1715,10 +1716,7 @@ html.sf-noscroll, html.sf-noscroll body { overflow: hidden; }
 .sf-confirm--ok .sf-share__panel .sf-confirm__no { background: var(--bg); color: var(--ink); }
 
 /* Tarix */
-.cn-hist { padding: 6px 16px 10px; }
-.cn-sum { display: flex; align-items: center; gap: 10px; margin: 10px 0 6px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--brand) 8%, var(--surface)); font-size: 14.5px; }
-.cn-sum svg { flex: none; width: 20px; height: 20px; color: var(--brand); }
-.cn-sum b { font-variant-numeric: tabular-nums; }
+.cn-hist { padding: 4px 14px 8px; }
 .cn-list { margin: 0; padding: 0; list-style: none; }
 .cn-list:empty { display: none; }
 .cn-row { display: flex; align-items: center; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--line); }
@@ -1735,6 +1733,24 @@ html.sf-noscroll, html.sf-noscroll body { overflow: hidden; }
 .cn-row.is-minus .cn-row__amt { color: var(--pf-red); }
 .cn-hist .pf-empty[hidden] { display: none; }
 
+/* ---- Coin sahifasi: referal statistikasi, «Qanday ishlaydi?», yopishqoq tablar, tarix yorliqlari ---- */
+.cn-t-long { display: none; }
+.cn-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.cn-stat { display: grid; justify-items: center; align-content: center; gap: 2px; min-width: 0; padding: 9px 4px 8px; border-radius: 14px; background: rgb(255 255 255 / .13); text-align: center; }
+.cn-stat svg { display: none; }
+.cn-stat b { font-size: 22px; line-height: 1.1; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.cn-stat span { font-size: 11.5px; line-height: 1.2; opacity: .88; }
+.cn-how > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; padding: 0 2px; font-size: 14.5px; font-weight: 600; color: var(--brand); cursor: pointer; list-style: none; }
+.cn-how > summary::-webkit-details-marker { display: none; }
+.cn-how > summary::after { content: ""; flex: none; width: 8px; height: 8px; margin-right: 4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg) translateY(-2px); transition: transform .2s var(--pf-ease); }
+.cn-how[open] > summary::after { transform: rotate(-135deg) translateY(-2px); }
+.cn-how > summary:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 8px; }
+.cn-how[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+.cn-tag { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; line-height: 1.5; background: color-mix(in srgb, var(--muted) 14%, transparent); color: var(--muted); }
+.cn-tag--new { background: color-mix(in srgb, var(--pf-green) 14%, var(--surface)); color: var(--pf-green); }
+.cn-row.is-zero .cn-row__ico { opacity: .75; }
+.cn-row__text small { display: block; }
+
 @media (min-width: 640px) {
 	.cn-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 }
@@ -1742,16 +1758,45 @@ html.sf-noscroll, html.sf-noscroll body { overflow: hidden; }
 	.cn-card { padding: 24px 28px; grid-template-columns: 1fr auto; align-items: center; gap: 4px 20px; }
 	.cn-card__go { margin-top: 0; }
 	.cn-card__bal { font-size: 32px; }
-	.cn-hero { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 32px; align-items: center; padding: 36px 36px 36px 40px; border-radius: 28px; }
+	.cn-hero { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 32px; align-items: center; margin-bottom: 18px; padding: 36px 36px 36px 40px; border-radius: 28px; box-shadow: 0 16px 40px color-mix(in srgb, var(--brand) 28%, transparent); }
+	.cn-hero__label { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: normal; font-size: 14px; font-weight: 500; opacity: .8; }
+	.cn-hero__bal { gap: 12px; }
 	.cn-hero__bal b { font-size: 68px; }
 	.cn-hero__coin { width: 64px; height: 64px; }
 	.cn-hero__coin svg { width: 38px; height: 38px; }
-	.cn-hero__title { font-size: 28px; max-width: 18ch; }
-	.cn-hero__lead { font-size: 15.5px; }
+	.cn-stats { gap: 10px; }
+	.cn-stat { padding: 12px 8px; }
+	.cn-stat b { font-size: 28px; }
+	.cn-stat span { font-size: 12.5px; }
+	.cn-hero__title { margin-top: 6px; font-size: 28px; max-width: 18ch; }
+	.cn-t-long { display: inline; }
+	.cn-t-short { display: none; }
+	.cn-hero__lead { display: block; font-size: 15.5px; }
 	.cn-share { padding: 22px; gap: 14px; }
+	.cn-share__label { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: normal; font-size: 13px; font-weight: 600; color: var(--muted); }
+	.cn-link { height: 48px; padding: 0 14px; }
+	.cn-how > summary { display: none; }
+	.cn-how::details-content { content-visibility: visible; display: block; }
+	.cn-how .cn-steps { padding-top: 14px; border-top: 1px solid var(--line); }
 	.cn-hist { padding: 8px 24px 12px; }
 	.cn-item__body { padding: 14px 16px 16px; }
 }
 @media (min-width: 1100px) {
 	.cn-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+@media (max-width: 899px) {
+	/* Sarlavha telefonda sahifa bilan ketadi — tablar tepaga yopishadi, sovg'alar doim «Tarix»ga o'tkazib turadi */
+	.page-coin .pf-tabs { position: sticky; top: 0; z-index: 25; margin: 0 calc(var(--gutter) * -1) 10px; padding: 8px var(--gutter); background: var(--bg); box-shadow: 0 1px 0 var(--line); }
+	.page-coin .pf-tabs button { height: 40px; padding: 0 14px; }
+}
+@media (min-width: 900px) and (max-width: 1099px) {
+	.page-coin .pf-tabs { position: sticky; top: 0; z-index: 25; padding: 8px 0; background: var(--bg); }
+}
+
+/* Coin buyurtmasi: «Coin bilan olingan» yorlig'i (Buyurtmalarim, Profil, buyurtma sahifasi) */
+.sf-status--coin { background: color-mix(in srgb, var(--cn-gold, #F5B531) 28%, transparent); color: #7A4A00; }
+.layout-story .sf-status--coin { color: #F5C451; }
+.sf-status svg { width: 13px; height: 13px; margin: -2px 4px 0 0; vertical-align: middle; }
+.sf-orow__coin { display: inline-flex; align-items: center; gap: 5px; }
+.sf-orow__coin svg { flex: none; width: 18px; height: 18px; padding: 2px; border-radius: 50%; background: var(--cn-gold, #F5B531); color: #4a2c00; }

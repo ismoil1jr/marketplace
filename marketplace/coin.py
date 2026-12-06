@@ -230,7 +230,7 @@ def sahifa(customer, shop):
 				"yetadi": qoldiq >= narx, "kerak": max(narx - qoldiq, 0),
 			}
 		)
-	tarix, taklif, yangi = [], 0, 0
+	tarix, taklif, yangi, referal_coin = [], 0, 0, 0
 	if m:
 		for r in frappe.get_all(
 			"Coin Harakati",
@@ -241,6 +241,8 @@ def sahifa(customer, shop):
 			if r.turi in ("Referal", "Referal: oldin bor"):
 				taklif += 1
 				yangi += r.turi == "Referal"
+				if r.turi == "Referal" and cint(r.miqdor) > 0:
+					referal_coin += cint(r.miqdor)
 			tarix.append(
 				{
 					"miqdor": cint(r.miqdor), "turi": r.turi, "telefon": mask_phone(r.dost_telefon) if r.dost_telefon else "",
@@ -249,5 +251,5 @@ def sahifa(customer, shop):
 			)
 	return {
 		"qoldiq": qoldiq, "havola": havola(m.name) if m else None, "tovarlar": tovarlar, "tarix": tarix,
-		"taklif_soni": taklif, "yangi_soni": yangi,
+		"taklif_soni": taklif, "yangi_soni": yangi, "referal_coin": referal_coin,
 	}

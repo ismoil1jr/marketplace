@@ -356,23 +356,26 @@
 
 {# "Buyurtmalarim" ro'yxatidagi bitta qator #}
 {% macro order_row(o, base) %}{% autoescape true %}
+{# Coin bilan olingan sovg'a (payment_method «Coin»): summa «0 so‘m» emas, «N coin»; to'lov yo'q — chek (PDF) ham yo'q #}
+{% set is_coin = o.payment_method == "Coin" %}
 <div class="sf-orow-wrap">
-<a class="sf-orow" href="{{ base }}/buyurtma/{{ o.name }}">
+<a class="sf-orow{{ ' sf-orow--coin' if is_coin }}" href="{{ base }}/buyurtma/{{ o.name | e }}">
 	<span class="sf-orow__main">
-		<b>{{ o.name }}</b>
-		<small>{{ o.date }} · {{ o.count }} ta mahsulot</small>
+		<b>{{ o.name | e }}</b>
+		<small>{{ o.date | e }} · {{ o.count }} ta mahsulot{% if is_coin %} · coin sovg‘asi{% endif %}</small>
 	</span>
 	<span class="sf-orow__side">
-		<strong>{{ fmt_sum(o.grand_total) }}</strong>
-		<span class="sf-status sf-status--{{ o.state }}">{{ o.state_label }}</span>
+		{% if is_coin %}<strong class="sf-orow__coin"><svg aria-hidden="true"><use href="#i-coin"/></svg>{{ o.coin_miqdor | int }} coin</strong>{% else %}<strong>{{ fmt_sum(o.grand_total) }}</strong>{% endif %}
+		<span class="sf-status sf-status--{{ o.state | e }}">{% if o.state == "coin" %}<svg aria-hidden="true"><use href="#i-coin"/></svg>{% endif %}{{ o.state_label | e }}</span>
 	</span>
 </a>
-{% if o.payment_status == "To'langan" and o.docstatus == 1 %}{{ receipt_link(o.name) }}{% endif %}
+{{ receipt_link(o.name, o.payment_status, o.docstatus, o.payment_method) }}
 </div>
 {% endautoescape %}{% endmacro %}
 
-{% macro receipt_link(name) %}{% autoescape true %}
-<a class="sf-pdf" href="/api/method/marketplace.api.receipt_pdf?order={{ name | urlencode }}" download><svg><use href="#i-receipt"/></svg>Chekni yuklab olish (PDF)</a>
+{# To'langan buyurtma cheki (PDF). Coin buyurtmasida to'lov yo'q — havola chiqmaydi #}
+{% macro receipt_link(name, payment_status="To'langan", docstatus=1, payment_method="") %}{% autoescape true %}
+{% if payment_status == "To'langan" and docstatus == 1 and payment_method != "Coin" %}<a class="sf-pdf" href="/api/method/marketplace.api.receipt_pdf?order={{ name | urlencode }}" download><svg><use href="#i-receipt"/></svg>Chekni yuklab olish (PDF)</a>{% endif %}
 {% endautoescape %}{% endmacro %}
 
 {# Aksiya karuseli: Shop formasidagi slaydlar + "Karuselga qo'shish" belgilangan tovarlar (vitrina va katalog) #}
@@ -439,17 +442,27 @@
 </article>{% endautoescape %}
 {% endmacro %}
 
-{# Coin tarixi qatori: +5 (yashil) / +0 (kulrang) / −N (qizil) #}
+{# Coin tarixi qatori: do'st telefoni (niqoblangan) + «Yangi mijoz · +5» / «Oldin ro‘yxatdan o‘tgan · +0»; boshqa turlar: −N (qizil) #}
 {% macro coin_tarix_row(h) %}{% autoescape true %}
 {% set m = h.miqdor | int %}
 <li class="cn-row {{ 'is-plus' if m > 0 else ('is-minus' if m < 0 else 'is-zero') }}">
 	<span class="cn-row__ico" aria-hidden="true"><svg><use href="#{{ 'i-users' if h.turi in ('Referal', 'Referal: oldin bor') else ('i-gift' if h.turi == 'Xarid' else 'i-coin') }}"/></svg></span>
 	<span class="cn-row__text">
-		<b>{% if h.turi == "Referal" %}{{ h.telefon | e }} ro‘yxatdan o‘tdi{% elif h.turi == "Referal: oldin bor" %}{{ h.telefon | e }} oldin ro‘yxatdan o‘tgan{% elif h.turi == "Xarid" %}{{ h.izoh | e }}{% elif h.turi == "Qaytarildi" %}Coin qaytarildi{% else %}Do‘kon tomonidan o‘zgartirildi{% endif %}</b>
-		<small>{{ h.sana | e }}</small>
+		{% if h.turi == "Referal" %}<b>{{ h.telefon | e }}</b><small><span class="cn-tag cn-tag--new">Yangi mijoz</span> {{ h.sana | e }}</small>
+		{% elif h.turi == "Referal: oldin bor" %}<b>{{ h.telefon | e }}</b><small><span class="cn-tag cn-tag--old">Oldin ro‘yxatdan o‘tgan</span> {{ h.sana | e }}</small>
+		{% else %}<b>{% if h.turi == "Xarid" %}{{ h.izoh | e }}{% elif h.turi == "Qaytarildi" %}Coin qaytarildi{% else %}Do‘kon tomonidan o‘zgartirildi{% endif %}</b><small>{{ h.sana | e }}</small>{% endif %}
 	</span>
 	<span class="cn-row__amt">{% if m > 0 %}+{{ m }}{% elif m < 0 %}−{{ -m }}{% else %}+0{% endif %}</span>
 </li>{% endautoescape %}
+{% endmacro %}
+
+{# Referal statistikasi: 3 ta ko'rsatkich, nol bo'lsa ham doim ko'rinadi (sahifa() natijasi) #}
+{% macro coin_stats(s) %}{% autoescape true %}
+<ul class="cn-stats" aria-label="Referal statistikasi">
+	<li class="cn-stat"><svg aria-hidden="true"><use href="#i-users"/></svg><b data-stat="taklif">{{ s.taklif_soni | int }}</b><span>Taklif qilganlar</span></li>
+	<li class="cn-stat"><svg aria-hidden="true"><use href="#i-check"/></svg><b data-stat="yangi">{{ s.yangi_soni | int }}</b><span>Yangi mijozlar</span></li>
+	<li class="cn-stat"><svg aria-hidden="true"><use href="#i-coin"/></svg><b data-stat="coin">{{ s.referal_coin | int }}</b><span>Topilgan coin</span></li>
+</ul>{% endautoescape %}
 {% endmacro %}
 
 {# Profildagi coin kartasi: telefonda menyu tepasida (pf-mob), noutbukda o'ng tomonda birinchi karta #}

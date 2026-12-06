@@ -83,13 +83,13 @@
 		}
 	})();
 
-	function toast(text) {
+	function toast(text, ms = 1800) {
 		const el = $("#sf-toast");
 		if (!el) return;
 		el.textContent = text;
 		el.classList.add("is-on");
 		clearTimeout(toast.t);
-		toast.t = setTimeout(() => el.classList.remove("is-on"), 1800);
+		toast.t = setTimeout(() => el.classList.remove("is-on"), ms);
 	}
 
 	// Tasdiq oynasi (telefonda pastdan chiqadi): «Ha» (chiqish) — qizil, «Yo'q» — yashil. Promise<boolean>
@@ -126,7 +126,9 @@
 		const label = `${count} ta mahsulot`;
 
 		$$("[data-cart-count]").forEach((el) => { el.textContent = count; el.hidden = !count; });
-		$$("[data-cart-total]").forEach((el) => (el.textContent = fmt(cart.total())));
+		// Nomi/narxi hali kelmagan qatorlar bor ekan «0 so‘m» emas — yon savatdagidek «yuklanmoqda» (pastda ensureMeta)
+		const loadingMeta = Object.keys(items).some((code) => !meta[code]);
+		$$("[data-cart-total]").forEach((el) => (el.textContent = loadingMeta ? "yuklanmoqda…" : fmt(cart.total())));
 		$$("[data-cart-items-label]").forEach((el) => (el.textContent = count ? label : ""));
 		$$("[data-cart-qty-label]").forEach((el) => (el.textContent = `${count} ta`));
 		const models = Object.keys(items).length;
@@ -190,16 +192,24 @@
 			const res = await fetch(url, { headers: { Accept: "application/json" } });
 			if (!res.ok) throw new Error(res.status);
 			const data = (await res.json()).message;
-			const fresh = {};
+			const fresh = {}, names = {};
 			for (const l of data.lines) {
+				if (l.name) names[l.code] = l.name;
 				if (l.qty > 0) fresh[l.code] = l.qty;
 				meta[l.code] = { name: l.name, price: l.retail_price ?? l.price, thumb: l.thumb, variant: l.variant, ws: l.wholesale_price, wsmin: l.wholesale_min };
 			}
 			store.set(META_KEY, meta);
 			// Serverda yo'q yoki tugagan tovarlar savatdan olinadi (savat sahifasidagidek); soni o'zgargan bo'lsa ham yangilanadi
 			const now = cart.all();
-			for (const code of codes) if (!(code in fresh)) delete now[code];
+			const dropped = codes.filter((code) => !(code in fresh) && code in now);
+			for (const code of dropped) delete now[code];
 			store.set(CART_KEY, now);
+			// Mijozga aytamiz: tovar sotuvdan chiqqan (nomi bo'lsa — nomi bilan; toast textContent bilan yoziladi)
+			if (dropped.length) {
+				const known = dropped.map((code) => names[code] || meta[code]?.name).filter(Boolean);
+				const who = dropped.length === 1 ? (known[0] || "Bitta tovar") : `${dropped.length} ta tovar`;
+				toast(`${who} endi sotuvda yo‘q, savatdan olib tashlandi`, 4500);
+			}
 		} catch { /* internet yo'q: «yuklanyapti» qoladi, keyingi o'zgarishda qayta uriniladi */ metaTried.delete(key); metaBusy = false; return; }
 		metaBusy = false;
 		renderCartSummary();
@@ -873,6 +883,7 @@
 	// Majburiy tovar (masalan, o'qiydigan ruchka) olinmagan: savatda ogohlantirish, "To'lovga o'tish" yopiq.
 	// Kirgandan keyin savat qayta tekshiriladi — mijoz uni avval olgan bo'lishi mumkin
 	let mustBlock = false;
+	let undoBlock = false; // majburiy tovar qatori «Qaytarish» oynasida (5 soniya): server hali bilmaydi, lekin to'lov yopiq
 	let checkoutMe; // kirgan mijoz (undefined — hali bilinmaydi); «To'lovga o'tish» holati shu va mustBlock'dan hisoblanadi
 	let reloadCart = () => {};
 	let flushRemovals = () => {};
@@ -903,10 +914,11 @@
 		const btn = $("[data-checkout-btn]"), hint = $("[data-checkout-hint]");
 		if (!btn || !hint) return;
 		if (btn.dataset.busy) return; // buyurtma yaratilmoqda
-		const ok = !!checkoutMe && !mustBlock;
+		const blocked = mustBlock || undoBlock;
+		const ok = !!checkoutMe && !blocked;
 		btn.disabled = !ok;
 		hint.hidden = ok;
-		hint.textContent = mustBlock ? "Avval majburiy tovarni savatga qo‘shing" : "Avval telefon raqamingizni tasdiqlang";
+		hint.textContent = blocked ? "Avval majburiy tovarni savatga qo‘shing" : "Avval telefon raqamingizni tasdiqlang";
 	}
 
 	function renderMust(m) {
@@ -1070,6 +1082,11 @@
 				$("[data-summary-save-amount]").textContent = `−${fmt(save)}`;
 			}
 			$("[data-summary-total]").textContent = fmt(total);
+			// Majburiy tovar qatori olib tashlanmoqda (qaytarish oynasi): «To'lovga o'tish» darhol yopiladi, qaytarilsa — ochiladi
+			const must = lastData.mandatory?.must_codes || {};
+			const kept = new Set(live.map((l) => must[l.code]).filter(Boolean));
+			undoBlock = !!count && Object.values(must).some((tmpl) => !kept.has(tmpl));
+			syncCheckout();
 		}
 
 		// ---- O'chirish: Uzum'dagidek 5 soniya "Qaytarish", keyin tovar savatdan ketadi ----
@@ -1663,6 +1680,15 @@
 		let balance = Number(root.dataset.balance) || 0;
 		let busy = false;
 
+		// «Qanday ishlaydi?»: noutbukda doim ochiq, telefonda yig'ilgan (tugma bilan ochiladi)
+		const how = $("[data-coin-how]", root);
+		if (how) {
+			const wide = matchMedia("(min-width: 900px)");
+			const syncHow = () => { if (wide.matches) how.open = true; };
+			syncHow();
+			wide.addEventListener?.("change", syncHow);
+		}
+
 		// Tovar galereyasi: nuqtalar joriy rasmga ergashadi, strelkalar lentani bitta rasmga suradi
 		$$("[data-cn-gal]", root).forEach((track) => {
 			const box = track.parentElement;
@@ -1953,9 +1979,24 @@
 			thanks.scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" });
 			thanks.focus({ preventScroll: true });
 			clearTimeout(thanksTimer);
-			thanksTimer = setTimeout(() => { thanks.hidden = true; }, 12000);
+			armThanks(12000);
 		};
-		$("[data-rv-thanks-close]", root)?.addEventListener("click", () => { thanks.hidden = true; });
+		// Karta yoki yopish tugmasi fokusda / ustida sichqoncha turgan bo'lsa yashirilmaydi (kutadi). Yashirilganda fokus tanlangan tabga o'tadi
+		const hideThanks = () => {
+			clearTimeout(thanksTimer);
+			const hadFocus = thanks.contains(document.activeElement);
+			thanks.hidden = true;
+			if (hadFocus) $('[role="tab"][aria-selected="true"]', root)?.focus({ preventScroll: true });
+		};
+		function armThanks(ms) {
+			clearTimeout(thanksTimer);
+			thanksTimer = setTimeout(() => {
+				if (thanks.hidden) return;
+				if (thanks.matches(":hover") || thanks.contains(document.activeElement)) return armThanks(3000);
+				hideThanks();
+			}, ms);
+		}
+		$("[data-rv-thanks-close]", root)?.addEventListener("click", hideThanks);
 
 		const setStars = (el, n) => $$("svg", el).forEach((s, i) => s.classList.toggle("is-on", i < n));
 		const editLabel = (card) => {

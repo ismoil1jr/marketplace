@@ -27,5 +27,19 @@ with sync_playwright() as p:
     s = pg.evaluate(STATE); assert "Savat bo‘sh" not in s["lines"] and "yuklanmoqda" in s["lines"], s
     for r in held: r.continue_()
     pg.wait_for_function("document.querySelector('[data-side-lines]').innerText.includes('Kurtka')", timeout=6000)
-    c.close(); br.close()
+    c.close()
+    # 4) telefon: pastki panelda ma'lumot kelguncha «0 so'm» emas; sotuvdan chiqqan tovar olib tashlansa — mijozga aytiladi
+    c = br.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True); pg = c.new_page()
+    BAR = "document.querySelector('[data-cartbar] [data-cart-total]')?.textContent || ''"
+    held, hold = [], [True]
+    pg.route("**/marketplace.api.get_cart*", lambda r: held.append(r) if hold[0] else r.continue_())
+    pg.goto(f"{h.BASE}/s/{h.SHOP}?cart={VAR}:1,no-such-item-zz:2"); pg.wait_for_timeout(700)
+    bar = pg.evaluate(BAR); assert bar and "yuklanmoqda" in bar and not bar.startswith("0 "), bar
+    hold[0] = False                                             # ?cart= havola ketma-ket so'rov yuboradi: hammasini qo'yib yuboramiz
+    for r in held: r.continue_()
+    pg.wait_for_function("document.querySelector('#sf-toast')?.textContent.includes('endi sotuvda yo')", timeout=6000)
+    t = pg.evaluate("document.querySelector('#sf-toast').textContent"); assert t == "Bitta tovar endi sotuvda yo‘q, savatdan olib tashlandi", t
+    pg.wait_for_function("!document.querySelector('[data-cartbar]').textContent.includes('yuklanmoqda')", timeout=6000)
+    assert "100" in pg.evaluate(BAR) and "yuklanmoqda" not in pg.evaluate(BAR), pg.evaluate(BAR)
+    pg.screenshot(path=str(h.SHOTS / "cartbar_390.png")); c.close(); br.close()
 print("PASS side_cart")
