@@ -265,14 +265,15 @@ doc_events = {
 		"before_validate": [
 			"marketplace.permissions.set_shop",
 			"marketplace.seller_desk.item_default_attributes",
+			# Coin sovg'alarining texnik tovari saytga/karuselga/savatga chiqmaydi, majburiy bo'lmaydi (validate'dan oldin:
+			# chop etilmagan tovarga MXIK talab qilinmaydi)
+			"marketplace.orders.coin_item_guard",
 		],
 		"validate": [
 			"marketplace.seller_desk.item_template_price",
 			"marketplace.permissions.item_validate",
 			"marketplace.images.process_gallery",
 			"marketplace.sotuv.murojaat.item_tovar_id",
-			# Coin sovg'alarining texnik tovari saytga/karuselga/savatga chiqmaydi, majburiy bo'lmaydi
-			"marketplace.orders.coin_item_guard",
 		],
 		"after_insert": "marketplace.seller_desk.item_after_insert",
 		"on_update": [
