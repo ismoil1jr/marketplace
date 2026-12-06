@@ -1541,29 +1541,171 @@
 		document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !sheet.hidden) close(); });
 	}
 
-	// ---------- Buyurtmalarim: «Aktiv» / «Barcha buyurtmalar» ----------
-	function initOrderTabs() {
-		const seg = $("[data-order-tabs]");
-		if (!seg) return;
-		const tabs = $$("[data-tab]", seg);
-		const pick = (name, focus = false) => {
+	// ---------- Tablar (Buyurtmalarim, Baholash): [data-tabs] ichida [data-tab], panellar [data-tab-panel] ----------
+	// data-hash-all="x": ikkinchi tab #x bilan ochiladi va manzilda shunday qoladi (birinchisida hash yo'q)
+	function initTabs() {
+		$$("[data-tabs]").forEach((seg) => {
+			const tabs = $$("[data-tab]", seg);
+			const scope = seg.parentElement;
+			const hash = seg.dataset.hashAll;
+			const pick = (name, focus = false) => {
+				tabs.forEach((t, i) => {
+					const on = t.dataset.tab === name;
+					t.setAttribute("aria-selected", String(on));
+					t.tabIndex = on ? 0 : -1;
+					if (on) { seg.dataset.active = i; if (focus) t.focus(); }
+				});
+				$$("[data-tab-panel]", scope).forEach((p) => (p.hidden = p.dataset.tabPanel !== name));
+				history.replaceState(null, "", location.pathname + location.search + (hash && name === tabs[1].dataset.tab ? `#${hash}` : ""));
+			};
 			tabs.forEach((t, i) => {
-				const on = t.dataset.tab === name;
-				t.setAttribute("aria-selected", String(on));
-				t.tabIndex = on ? 0 : -1;
-				if (on) { seg.dataset.active = i; if (focus) t.focus(); }
+				t.addEventListener("click", () => pick(t.dataset.tab));
+				t.addEventListener("keydown", (e) => {
+					if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+					pick(tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length].dataset.tab, true);
+				});
 			});
-			$$("[data-tab-panel]").forEach((p) => (p.hidden = p.dataset.tabPanel !== name));
-			history.replaceState(null, "", location.pathname + location.search + (name === "all" ? "#barchasi" : ""));
+			pick(hash && location.hash === `#${hash}` ? tabs[1].dataset.tab : tabs[0].dataset.tab);
+		});
+	}
+
+	// ---------- Buyurtmalarni baholash (www/storefront/baholash.html) ----------
+	// Mijoz matni (matn, javob) FAQAT textContent bilan yoziladi — hech qachon innerHTML emas (XSS).
+	function initReviews() {
+		const root = $("[data-reviews]");
+		if (!root) return;
+		const { shop, limit } = root.dataset;
+		const tpl = $("[data-rv-tpl]", root);
+		const lists = { new: $('[data-rv-list="new"]', root), done: $('[data-rv-list="done"]', root) };
+
+		const sync = () => {
+			["new", "done"].forEach((k) => {
+				const n = lists[k].children.length;
+				$(`[data-rv-count="${k}"]`, root).textContent = n;
+				$(`[data-rv-empty="${k}"]`, root).hidden = n > 0;
+			});
+			const n = lists.new.children.length;
+			let badge = $("[data-rv-badge]");
+			if (badge) { if (n) badge.textContent = n; else badge.remove(); }
+			else if (n) {
+				const a = $('.pf-nav__a[href$="/baholash"]');
+				if (a) {
+					badge = Object.assign(document.createElement("span"), { className: "pf-badge", textContent: n, title: "Baholanmagan tovarlar" });
+					badge.dataset.rvBadge = "";
+					a.insertBefore(badge, $(".pf-chev", a));
+				}
+			}
 		};
-		tabs.forEach((t, i) => {
-			t.addEventListener("click", () => pick(t.dataset.tab));
-			t.addEventListener("keydown", (e) => {
-				if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-				pick(tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length].dataset.tab, true);
+
+		const setStars = (el, n) => $$("svg", el).forEach((s, i) => s.classList.toggle("is-on", i < n));
+		const editLabel = (card) => {
+			const left = Number(card.dataset.left);
+			const b = $("[data-rv-edit]", card);
+			b.disabled = left <= 0;
+			b.textContent = left > 0 ? `Tahrirlash (yana ${left} marta)` : "Tahrirlash yopilgan";
+		};
+		const fillDone = (card, r) => {
+			card.dataset.name = r.name;
+			card.dataset.baho = r.baho;
+			card.dataset.left = r.tahrir_qoldi;
+			const stars = $("[data-rv-stars]", card);
+			setStars(stars, r.baho);
+			stars.setAttribute("aria-label", `${r.baho} yulduz`);
+			const matn = $('[data-f="matn"]', card);
+			matn.textContent = r.matn || "";
+			matn.hidden = !r.matn;
+			$('[data-f="javob"]', card).textContent = r.javob || "";
+			$("[data-rv-reply]", card).hidden = !r.javob;
+			editLabel(card);
+		};
+
+		// Bitta forma: yulduz tanlash (radiogroup) + matn + yuborish. onSubmit(baho, matn) — API chaqiruvi.
+		const wire = (form, onSubmit) => {
+			const stars = $$("[data-star]", form);
+			const text = $("[data-rv-text]", form);
+			const err = $("[data-rv-err]", form);
+			const btn = $("[data-rv-submit]", form);
+			let baho = 0, busy = false;
+			const set = (n, focus = false) => {
+				baho = n;
+				stars.forEach((s, i) => {
+					s.setAttribute("aria-checked", String(i + 1 === n));
+					s.classList.toggle("is-on", i < n);
+					s.tabIndex = i + 1 === (n || 1) ? 0 : -1;
+				});
+				if (focus) stars[n - 1].focus();
+				btn.disabled = busy || !baho;
+			};
+			stars.forEach((s, i) => {
+				s.addEventListener("click", () => set(i + 1));
+				s.addEventListener("keydown", (e) => {
+					const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+					if (!d) return;
+					e.preventDefault();
+					set(Math.min(5, Math.max(1, (baho || i + 1) + d)), true);
+				});
+			});
+			form.addEventListener("submit", async (e) => {
+				e.preventDefault();
+				if (busy || !baho) return;
+				busy = true; btn.disabled = true; err.textContent = "";
+				try {
+					await onSubmit(baho, text.value.trim());
+				} catch (x) {
+					err.textContent = x.message;
+				}
+				busy = false; btn.disabled = !baho;
+			});
+			return { set, text, err, reset: (n, t) => { set(n); text.value = t; err.textContent = ""; } };
+		};
+
+		const wireDone = (card) => {
+			const view = $("[data-rv-view]", card);
+			const form = $("[data-rv-form]", card);
+			const f = wire(form, async (baho, matn) => {
+				const left = await api("sharh_tahrirlash", { shop, name: card.dataset.name, baho, matn });
+				card.dataset.left = left;
+				card.dataset.baho = baho;
+				$('[data-f="matn"]', card).textContent = matn;
+				$('[data-f="matn"]', card).hidden = !matn;
+				setStars($("[data-rv-stars]", card), baho);
+				$("[data-rv-stars]", card).setAttribute("aria-label", `${baho} yulduz`);
+				editLabel(card);
+				close(true);
+			});
+			const open = () => {
+				f.reset(Number(card.dataset.baho), $('[data-f="matn"]', card).textContent);
+				view.hidden = true; form.hidden = false;
+				f.text.focus();
+			};
+			const close = (saved) => {
+				form.hidden = true; view.hidden = false;
+				if (saved) $("[data-rv-edit]", card).focus();
+			};
+			$("[data-rv-edit]", card).addEventListener("click", open);
+			$("[data-rv-cancel]", card).addEventListener("click", () => { close(false); $("[data-rv-edit]", card).focus(); });
+			editLabel(card);
+		};
+		$$("[data-rv-done]", lists.done).forEach(wireDone);
+
+		$$("[data-rv-new]", lists.new).forEach((card) => {
+			wire($("[data-rv-form]", card), async (baho, matn) => {
+				const name = await api("sharh_yozish", { shop, item: card.dataset.item, baho, matn });
+				const done = tpl.content.firstElementChild.cloneNode(true);
+				$$("[data-f]", done).forEach((el) => { el.textContent = ""; });
+				const link = $('[data-f="name"]', done);
+				link.textContent = $(".rv-name", card).textContent;
+				link.href = $(".rv-name", card).href;
+				$(".rv-thumb", done).replaceWith($(".rv-thumb", card).cloneNode(true));
+				$('[data-f="sana"]', done).textContent = new Date().toLocaleDateString("ru-RU");
+				fillDone(done, { name, baho, matn, javob: "", tahrir_qoldi: Number(limit) });
+				wireDone(done);
+				lists.done.prepend(done);
+				card.remove();
+				sync();
 			});
 		});
-		pick(location.hash === "#barchasi" ? "all" : "active");
+		sync();
 	}
 
 	// ---------- To'lov sahifasi ----------
@@ -1698,7 +1840,8 @@
 	initCheckout();
 	initAccount();
 	initProfile();
-	initOrderTabs();
+	initTabs();
+	initReviews();
 	initPayment();
 	initAddressEdit();
 

@@ -1,0 +1,101 @@
+{% extends "marketplace/templates/storefront/base.html" %}
+{% from "marketplace/templates/storefront/macros.html" import shop_top, login_panel, profile_side %}
+
+{% block title %}{% autoescape true %}Buyurtmalarni baholash — {{ shop.shop_name }}{% endautoescape %}{% endblock %}
+{% block body_class %}page-baholash pf-page layout-{{ shop.layout }}{% endblock %}
+
+{# Baho yulduzlari (tanlash). Faqat bitta baho tanlanadi — role="radiogroup" #}
+{% macro rv_pick(label) %}
+<div class="rv-pick" role="radiogroup" aria-label="{{ label }}" data-rv-pick>
+	{% for n in range(1, 6) %}<button type="button" role="radio" aria-checked="false" aria-label="{{ n }} yulduz" data-star="{{ n }}" tabindex="{{ 0 if n == 1 else -1 }}"><svg aria-hidden="true"><use href="#i-star"/></svg></button>{% endfor %}
+</div>
+{% endmacro %}
+
+{# Ko'rsatiladigan baho (bosilmaydi) #}
+{% macro rv_stars(baho) %}
+<span class="rv-stars" role="img" aria-label="{{ baho }} yulduz" data-rv-stars>{% for n in range(1, 6) %}<svg aria-hidden="true"{% if n <= baho %} class="is-on"{% endif %}><use href="#i-star"/></svg>{% endfor %}</span>
+{% endmacro %}
+
+{% macro rv_thumb(r, base) %}
+<a class="rv-thumb" href="{{ base }}/p/{{ r.item }}" tabindex="-1" aria-hidden="true">{% if r.thumb %}<img src="{{ r.thumb }}" alt="" width="72" height="90" loading="lazy">{% else %}<svg><use href="#i-image"/></svg>{% endif %}</a>
+{% endmacro %}
+
+{# Baholanmagan tovar kartasi #}
+{% macro rv_new(r, base) %}
+<article class="pf-card rv-card" data-rv-new data-item="{{ r.item }}">
+	<div class="rv-head">
+		{{ rv_thumb(r, base) }}
+		<div class="rv-head__text"><a class="rv-name" href="{{ base }}/p/{{ r.item }}">{{ r.item_name }}</a><small>{{ r.sana }} da topshirildi</small></div>
+	</div>
+	<form class="rv-form" data-rv-form="new" novalidate>
+		{{ rv_pick("Tovarni baholang") }}
+		<textarea maxlength="2000" rows="3" placeholder="Tovar haqida fikringiz" aria-label="Tovar haqida fikringiz" data-rv-text></textarea>
+		<p class="gl-err" role="alert" data-rv-err></p>
+		<div class="rv-actions"><button type="submit" class="gl-btn gl-btn--inline" data-rv-submit disabled>Yuborish</button></div>
+	</form>
+</article>
+{% endmacro %}
+
+{# Izoh qoldirilgan tovar kartasi. r bo'sh bo'lsa — JS uchun shablon #}
+{% macro rv_done(r, base, limit) %}
+<article class="pf-card rv-card" data-rv-done data-name="{{ r.name }}" data-baho="{{ r.baho or 0 }}" data-left="{{ r.tahrir_qoldi if r.tahrir_qoldi is defined else limit }}">
+	<div class="rv-head">
+		{{ rv_thumb(r, base) }}
+		<div class="rv-head__text"><a class="rv-name" href="{{ base }}/p/{{ r.item }}" data-f="name">{{ r.item_name }}</a><small data-f="sana">{{ r.sana }}</small></div>
+	</div>
+	<div data-rv-view>
+		{{ rv_stars(r.baho or 0) }}
+		<p class="rv-text" data-f="matn"{% if not r.matn %} hidden{% endif %}>{{ r.matn }}</p>
+		<div class="rv-reply" data-rv-reply{% if not r.javob %} hidden{% endif %}><b>Do‘kon javobi</b><p data-f="javob">{{ r.javob }}</p></div>
+		<button type="button" class="gl-btn gl-btn--ghost gl-btn--inline rv-edit" data-rv-edit></button>
+	</div>
+	<form class="rv-form" data-rv-form="edit" novalidate hidden>
+		{{ rv_pick("Bahoni o‘zgartiring") }}
+		<textarea maxlength="2000" rows="3" placeholder="Tovar haqida fikringiz" aria-label="Tovar haqida fikringiz" data-rv-text></textarea>
+		<p class="gl-err" role="alert" data-rv-err></p>
+		<div class="rv-actions">
+			<button type="submit" class="gl-btn gl-btn--inline" data-rv-submit>Saqlash</button>
+			<button type="button" class="gl-btn gl-btn--ghost gl-btn--inline" data-rv-cancel>Bekor qilish</button>
+		</div>
+	</form>
+</article>
+{% endmacro %}
+
+{% block content %}{% autoescape true %}
+{{ shop_top(shop, base, customer, on_catalog=False) }}
+<main class="pf">
+	{% if not customer %}
+	{{ login_panel(shop, sms_auth, base) }}
+	{% else %}
+	<a class="pf-back pf-mob" href="{{ base }}/profil"><svg aria-hidden="true"><use href="#i-back"/></svg>Profil</a>
+	<div class="pf-grid" data-reviews data-shop="{{ shop.name }}" data-base="{{ base }}" data-limit="{{ tahrir_limit }}">
+		{{ profile_side(base, me, initials, "baholash", active_count, desk_only=True, baholash_soni=baholanmagan | length) }}
+		<section class="pf-content">
+			<h1 class="pf-title">Buyurtmalarni baholash</h1>
+			<div class="pf-tabs" role="tablist" aria-label="Baholash" data-tabs data-hash-all="izohlar">
+				<button type="button" role="tab" id="tab-new" aria-controls="panel-new" aria-selected="true" data-tab="new">Baholanmagan<small data-rv-count="new">{{ baholanmagan | length }}</small></button>
+				<button type="button" role="tab" id="tab-done" aria-controls="panel-done" aria-selected="false" data-tab="done">Izoh qoldirganlar<small data-rv-count="done">{{ sharhlarim | length }}</small></button>
+			</div>
+
+			<section id="panel-new" role="tabpanel" aria-labelledby="tab-new" data-tab-panel="new">
+				<div class="rv-list" data-rv-list="new">{% for r in baholanmagan %}{{ rv_new(r, base) }}{% endfor %}</div>
+				<div class="pf-card pf-empty" data-rv-empty="new"{% if baholanmagan %} hidden{% endif %}>
+					<span class="pf-empty__icon" aria-hidden="true"><svg><use href="#i-star"/></svg></span>
+					<p>Baholanadigan tovar yo‘q. Buyurtmangiz topshirilgach, tovarni shu yerda baholaysiz.</p>
+				</div>
+			</section>
+
+			<section id="panel-done" role="tabpanel" aria-labelledby="tab-done" data-tab-panel="done" hidden>
+				<div class="rv-list" data-rv-list="done">{% for r in sharhlarim %}{{ rv_done(r, base, tahrir_limit) }}{% endfor %}</div>
+				<div class="pf-card pf-empty" data-rv-empty="done"{% if sharhlarim %} hidden{% endif %}>
+					<span class="pf-empty__icon" aria-hidden="true"><svg><use href="#i-star"/></svg></span>
+					<p>Hali izoh qoldirmagansiz. Baholagan tovarlaringiz shu yerda ko‘rinadi.</p>
+				</div>
+			</section>
+
+			<template data-rv-tpl>{{ rv_done({}, base, tahrir_limit) }}</template>
+		</section>
+	</div>
+	{% endif %}
+</main>
+{% endautoescape %}{% endblock %}

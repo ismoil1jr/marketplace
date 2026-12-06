@@ -13,7 +13,7 @@
 	{% else %}
 	<h1 class="pf-title pf-mob">Profil</h1>
 	<div class="pf-grid">
-		{{ profile_side(base, me, initials, "", active_count) }}
+		{{ profile_side(base, me, initials, "", active_count, baholash_soni=baholanmagan_soni) }}
 
 		{# Noutbukda o'ng tomon: aktiv buyurtmalar va shaxsiy ma'lumotlar qisqacha. Telefonda — faqat menyu #}
 		<section class="pf-content pf-desk">
@@ -32,6 +32,13 @@
 					<a class="gl-btn gl-btn--inline" href="{{ base }}">Xaridni boshlash</a>
 				</div>
 				{% endif %}
+			</div>
+			<div class="pf-card">
+				<header class="pf-card__head">
+					<h2>Buyurtmalarni baholash</h2>
+					<a href="{{ base }}/baholash">Baholash</a>
+				</header>
+				<p class="pf-rate">{% if baholanmagan_soni %}Baholanmagan tovarlar: <b>{{ baholanmagan_soni }}</b>. Fikringiz boshqa xaridorlarga yordam beradi.{% else %}Baholanadigan tovar yo‘q. Topshirilgan buyurtmalaringiz shu yerda baholanadi.{% endif %}</p>
 			</div>
 			<div class="pf-card">
 				<header class="pf-card__head">

@@ -171,6 +171,23 @@ class SharhCase(UnitTestCase):
 			["Ismoil E.", "Ismoil", "Mijoz", "Mijoz"],
 		)
 
+	def test_baholash_route_registered(self):
+		from marketplace import hooks
+
+		self.assertIn(
+			{"from_route": "/s/<shop>/baholash", "to_route": "storefront/baholash"}, hooks.website_route_rules
+		)
+
+	def test_baholash_guest_redirects_to_profil(self):
+		import importlib
+
+		page = importlib.import_module("marketplace.www.storefront.baholash")
+		frappe.form_dict.shop = self.shop
+		with patch("marketplace.customers.current_customer", return_value=None):
+			with self.assertRaises(frappe.Redirect):
+				page.get_context(frappe._dict())
+		self.assertEqual(frappe.local.flags.redirect_location, f"/s/{self.shop}/profil")
+
 
 def make_items(shop, n):
 	codes = frappe.get_all("Item", filters={"shop": shop, "is_published": 1}, pluck="name", limit=n)

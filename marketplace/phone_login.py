@@ -373,6 +373,7 @@ def page_context(context):
 	context.customer = customer
 	context.me = profile(customer.customer) if customer else None
 	context.active, context.done = [], []
+	context.baholanmagan_soni = 0
 	if customer:
 		from marketplace import orders
 
@@ -381,5 +382,8 @@ def page_context(context):
 		context.birth_pretty = getdate(me["birth_date"]).strftime("%d.%m.%Y") if me["birth_date"] else ""
 		# Faqat shu do'kondagi buyurtmalar (har do'kon alohida), akkaunt esa hamma do'konga bitta
 		context.active, context.done = orders.list_orders_for_customer(customer, shop.name)
+		from marketplace import sharh
+
+		context.baholanmagan_soni = len(sharh.baholanmagan(customer.customer, shop.name))
 	context.active_count = len(context.active)
 	return shop, customer

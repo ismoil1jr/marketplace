@@ -245,7 +245,7 @@
 
 {# Profil menyusi: telefonda — Profil sahifasining o'zi, noutbukda — har bir profil sahifasida chapda (Uzum kabi).
    active: "orders" | "info" | "" ; desk_only — telefonda yashirin (ichki sahifalarda) #}
-{% macro profile_side(base, me, initials, active="", active_count=0, desk_only=False) %}{% autoescape true %}
+{% macro profile_side(base, me, initials, active="", active_count=0, desk_only=False, baholash_soni=0) %}{% autoescape true %}
 <aside class="pf-side{% if desk_only %} pf-side--desk{% endif %}" aria-label="Profil menyusi">
 	<a class="pf-me" href="{{ base }}/profil/malumotlar">
 		<span class="pf-avatar" aria-hidden="true">{% if initials %}{{ initials }}{% else %}<svg><use href="#i-user"/></svg>{% endif %}</span>
@@ -257,6 +257,12 @@
 			<span class="pf-ico"><svg><use href="#i-box"/></svg></span>
 			<span class="pf-nav__label">Buyurtmalarim</span>
 			{% if active_count %}<span class="pf-badge" title="Aktiv buyurtmalar">{{ active_count }}</span>{% endif %}
+			<svg class="pf-chev" aria-hidden="true"><use href="#i-chev"/></svg>
+		</a>
+		<a class="pf-nav__a{% if active == 'baholash' %} is-active{% endif %}" href="{{ base }}/baholash"{% if active == 'baholash' %} aria-current="page"{% endif %}>
+			<span class="pf-ico"><svg><use href="#i-star"/></svg></span>
+			<span class="pf-nav__label">Buyurtmalarni baholash</span>
+			{% if baholash_soni %}<span class="pf-badge" title="Baholanmagan tovarlar" data-rv-badge>{{ baholash_soni }}</span>{% endif %}
 			<svg class="pf-chev" aria-hidden="true"><use href="#i-chev"/></svg>
 		</a>
 		<a class="pf-nav__a{% if active == 'info' %} is-active{% endif %}" href="{{ base }}/profil/malumotlar"{% if active == 'info' %} aria-current="page"{% endif %}>

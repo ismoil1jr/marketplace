@@ -12,6 +12,7 @@
 	--sale: #B4261E;
 	--ok: #2E7A55;
 	--tile: #E9E6DE;
+	--star: #F5A623;
 	--radius: 18px;
 	--radius-sm: 12px;
 	--shadow: 0 1px 2px rgb(0 0 0 / .04), 0 8px 24px rgb(0 0 0 / .05);
@@ -1336,6 +1337,49 @@ html.sf-noscroll, html.sf-noscroll body { overflow: hidden; }
 .pf .sf-orow { border: 1px solid var(--line); }
 .pf .sf-orow-wrap:has(.sf-pdf) .sf-orow { border-bottom: 0; }
 .pf-card .sf-orow { background: var(--bg); border-color: transparent; }
+
+/* Buyurtmalarni baholash: tovar kartalari, yulduzlar, izoh formasi */
+.pf-rate { margin: 0; color: var(--muted); line-height: 1.45; }
+.pf-rate b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.rv-list { display: grid; gap: 12px; }
+.rv-list .pf-card + .pf-card { margin-top: 0; }
+.rv-list:empty { display: none; }
+.rv-card { display: grid; gap: 14px; animation: gl-step-in .3s var(--pf-ease) both; }
+.rv-head { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.rv-thumb { flex: none; width: 64px; height: 80px; border-radius: 12px; overflow: hidden; display: grid; place-items: center; background: var(--tile); color: var(--muted); }
+.rv-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rv-thumb svg { width: 26px; height: 26px; }
+.rv-head__text { display: grid; gap: 4px; min-width: 0; }
+.rv-name { font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rv-head__text small { color: var(--muted); font-size: 13px; }
+.rv-stars { display: inline-flex; gap: 2px; }
+.rv-stars svg { width: 18px; height: 18px; color: #D6D3CB; }
+.rv-stars svg.is-on, .rv-pick button.is-on { color: var(--star); }
+.rv-pick { display: flex; gap: 2px; margin: 0 -6px; }
+.rv-pick button { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; color: #D6D3CB; transition: color .15s, transform .15s; }
+.rv-pick button svg { width: 32px; height: 32px; }
+.rv-pick button:active { transform: scale(.9); }
+.rv-pick button:focus-visible { outline: 2px solid var(--brand); outline-offset: 0; }
+.rv-form { display: grid; gap: 12px; }
+.rv-form[hidden], .rv-card [data-rv-view][hidden] { display: none; }
+.rv-form textarea {
+	width: 100%; min-height: 96px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px;
+	background: var(--bg); color: var(--ink); font-size: 16px; line-height: 1.45; outline: 0; resize: vertical;
+}
+.rv-form textarea:focus { border-color: var(--brand); }
+.rv-form .gl-err { margin: 0 2px; }
+.rv-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.rv-card [data-rv-view] { display: grid; gap: 10px; justify-items: start; }
+.rv-text { margin: 0; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rv-reply { width: 100%; padding: 12px 14px; border-radius: 12px; background: var(--bg); border-left: 3px solid var(--brand); }
+.rv-reply b { display: block; margin-bottom: 4px; font-size: 13.5px; color: var(--brand); }
+.rv-reply p { margin: 0; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rv-edit[disabled] { opacity: .55; }
+@media (min-width: 640px) {
+	.rv-thumb { width: 72px; height: 90px; }
+	.rv-card { padding: 20px 24px; }
+}
+@media (prefers-reduced-motion: reduce) { .rv-card, .rv-pick button { animation: none; transition: none; } }
 
 /* «Saqlash» / «Bekor qilish»: telefonda pastda qotgan panel (savatdagi kabi), noutbukda kartaning ichida */
 .gl-savebar {
