@@ -271,6 +271,8 @@ doc_events = {
 			"marketplace.permissions.item_validate",
 			"marketplace.images.process_gallery",
 			"marketplace.sotuv.murojaat.item_tovar_id",
+			# Coin sovg'alarining texnik tovari saytga/karuselga/savatga chiqmaydi, majburiy bo'lmaydi
+			"marketplace.orders.coin_item_guard",
 		],
 		"after_insert": "marketplace.seller_desk.item_after_insert",
 		"on_update": [
@@ -315,6 +317,9 @@ doc_events = {
 			# (Desk buyurtmasi; saytdagisi — mijoz yakunlagach, orders.confirm_order)
 			"marketplace.inventory.enqueue_low_stock_check",
 		],
+		# Coin bilan olingan buyurtma bekor qilinsa / topshirilsa — Coin Buyurtma ham (coin bir marta qaytadi).
+		# on_change: db_set (to'lov holati, ERPNext yetkazish foizi) va bekor qilishdan keyin ham chaqiriladi
+		"on_change": "marketplace.orders.coin_order_sync",
 	},
 	"Delivery Note": {"before_validate": "marketplace.permissions.set_shop"},
 }
