@@ -9,7 +9,7 @@ import frappe
 from frappe.rate_limiter import rate_limit
 from frappe.utils import cint
 
-from marketplace import customers, orders, phone_login, sharh, storefront, tg_login
+from marketplace import coin, customers, orders, phone_login, sharh, storefront, tg_login
 
 
 @frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
@@ -133,6 +133,12 @@ def receipt_pdf(order):
 	frappe.local.response.filename = filename
 	frappe.local.response.filecontent = content
 	frappe.local.response.type = "download"
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=20, seconds=600)
+def coin_ol(shop, tovar):
+	return coin.sotib_ol(_require_customer().customer, storefront.get_shop(shop).name, tovar)
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])

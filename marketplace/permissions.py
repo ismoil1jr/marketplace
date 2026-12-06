@@ -139,6 +139,14 @@ def coin_harakati_query(user=None):
 	return shop_query(user, "Coin Harakati")
 
 
+def coin_tovar_query(user=None):
+	return shop_query(user, "Coin Tovar")
+
+
+def coin_buyurtma_query(user=None):
+	return shop_query(user, "Coin Buyurtma")
+
+
 def tovar_sharhi_query(user=None):
 	return shop_query(user, "Tovar Sharhi")
 

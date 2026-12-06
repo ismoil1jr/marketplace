@@ -141,3 +141,44 @@ def referal(shop, phone, yangi, kod):
 def havola(sayt_mijozi):
 	shop = frappe.db.get_value("Sayt Mijozi", sayt_mijozi, "shop")
 	return f"{frappe.utils.get_url()}/s/{quote(shop)}?ref={ensure_kod(sayt_mijozi)}"
+
+
+# ---------------- Coin do'koni ----------------
+
+
+def sotib_ol(customer, shop, coin_tovar):
+	"""Mijoz coin bilan tovar oladi: coin darhol yechiladi, Coin Buyurtma + menejerga Murojaat yaratiladi.
+	Tekshiruvlar hech narsa yaratishdan OLDIN (qator qulflangan holda). {"buyurtma": nom, "qoldiq": int}"""
+	m = frappe.db.get_value("Sayt Mijozi", {"shop": shop, "customer": customer}, ["name", "phone", "full_name"], as_dict=True)
+	if not m:
+		frappe.throw(_("Avval saytga kiring"))
+	# Mijoz qatorini qulflaymiz: bir vaqtdagi ikki so'rov bitta balansni ikki marta sarflamasin
+	row = frappe.db.sql("select coin from `tabSayt Mijozi` where name=%s for update", (m.name,))
+	balans = cint(row[0][0]) if row else 0
+	tovar = frappe.db.get_value("Coin Tovar", coin_tovar, ["name", "shop", "nomi", "coin", "faol"], as_dict=True)
+	if not tovar or not tovar.faol or tovar.shop != shop or cint(tovar.coin) <= 0:
+		frappe.throw(_("Bu tovar coin bilan sotilmaydi"))
+	narx = cint(tovar.coin)
+	if balans < narx:
+		frappe.throw(_("Coin yetarli emas"))
+	ism = m.full_name or frappe.db.get_value("Customer", customer, "customer_name") or m.phone
+	b = frappe.get_doc(
+		{
+			"doctype": "Coin Buyurtma", "shop": shop, "sayt_mijozi": m.name, "mijoz_ismi": ism, "telefon": m.phone,
+			"coin_tovar": tovar.name, "tovar_nomi": tovar.nomi, "coin": narx, "holat": "Yangi",
+		}
+	).insert(ignore_permissions=True)
+	harakat(m.name, -narx, "Xarid", coin_buyurtma=b.name, izoh=tovar.nomi)
+	# To'g'ridan-to'g'ri yaratamiz (save_lead emas): ochiq lid dedup'i bu so'rovni yutib yubormasin
+	lead = frappe.get_doc(
+		{
+			"doctype": "Murojaat", "shop": shop, "telefon": m.phone, "ism": ism, "manba": "Coin", "holat": "Yangi",
+			"tovar_nomi": tovar.nomi,
+			"izoh": f"Coin bilan: {tovar.nomi} ({narx} coin) · {b.name}",
+		}
+	).insert(ignore_permissions=True)
+	frappe.db.set_value("Coin Buyurtma", b.name, "murojaat", lead.name, update_modified=False)
+	from marketplace.sotuv import murojaat
+
+	murojaat._notify(lead)
+	return {"buyurtma": b.name, "qoldiq": balans - narx}

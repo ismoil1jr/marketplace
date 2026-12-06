@@ -5,12 +5,31 @@ from frappe.tests import UnitTestCase
 from frappe.utils import now_datetime
 
 from marketplace import coin, phone_login, tg_login
-from marketplace.tests.test_phone_login import PhoneLoginCase
+from marketplace.tests.test_phone_login import PhoneLoginCase, make_customer
 
 
 def make_sayt_mijozi(shop, phone):
 	return frappe.get_doc(
 		{"doctype": "Sayt Mijozi", "shop": shop, "phone": phone, "full_name": "Coin sinov"}
+	).insert(ignore_permissions=True).name
+
+
+def make_customer_member(shop, phone, coin=0):
+	"""Customer + shu do'kondagi Sayt Mijozi (balans «Admin» harakati bilan). (sayt_mijozi, customer)."""
+	customer = make_customer(phone, "Coin mijoz " + phone[-4:])
+	m = frappe.get_doc(
+		{"doctype": "Sayt Mijozi", "shop": shop, "phone": phone, "customer": customer, "full_name": "Coin mijoz"}
+	).insert(ignore_permissions=True).name
+	if coin:
+		from marketplace import coin as coin_mod
+
+		coin_mod.harakat(m, coin, "Admin")
+	return m, customer
+
+
+def make_coin_tovar(shop, coin, faol=1):
+	return frappe.get_doc(
+		{"doctype": "Coin Tovar", "shop": shop, "nomi": "Sinov sovg'a", "rasm": "/files/test.png", "coin": coin, "faol": faol}
 	).insert(ignore_permissions=True).name
 
 
@@ -293,3 +312,115 @@ class ReferalLoginCase(PhoneLoginCase):
 			with patch("marketplace.coin.yangi_mijozmi") as yn:
 				self._login(f"+99890000023{i}", kod)
 			yn.assert_not_called()
+
+
+class CoinShopCase(UnitTestCase):
+	"""Coin do'koni: Coin Tovar, sotib olish, Coin Buyurtma bekor qilinsa qaytarish."""
+
+	setUp = CoinCase.setUp
+	tearDown = CoinCase.tearDown
+	_seller = CoinCase._seller
+
+	def test_sotib_ol_deducts_and_creates_lead(self):
+		m, cust = make_customer_member(self.shop, "+998900000301", coin=30)
+		t = make_coin_tovar(self.shop, coin=30)
+		with patch("marketplace.sotuv.murojaat._notify"):
+			r = coin.sotib_ol(cust, self.shop, t)
+		self.assertEqual(r["qoldiq"], 0)
+		b = frappe.get_doc("Coin Buyurtma", r["buyurtma"])
+		self.assertEqual((b.holat, b.coin), ("Yangi", 30))
+		lead = frappe.get_doc("Murojaat", b.murojaat)
+		self.assertEqual((lead.manba, lead.holat, lead.shop), ("Coin", "Yangi", self.shop))
+		self.assertIn("30 coin", lead.izoh)
+
+	def test_sotib_ol_notifies_once(self):
+		m, cust = make_customer_member(self.shop, "+998900000306", coin=30)
+		with patch("marketplace.sotuv.murojaat._notify") as n:
+			coin.sotib_ol(cust, self.shop, make_coin_tovar(self.shop, coin=30))
+		self.assertEqual(n.call_count, 1)
+
+	def test_sotib_ol_not_enough(self):
+		m, cust = make_customer_member(self.shop, "+998900000302", coin=10)
+		with self.assertRaises(frappe.ValidationError):
+			coin.sotib_ol(cust, self.shop, make_coin_tovar(self.shop, coin=30))
+		self.assertEqual(frappe.db.count("Coin Buyurtma", {"sayt_mijozi": m}), 0)
+
+	def test_sotib_ol_rejects_inactive_and_foreign(self):
+		if not self.other_shop:
+			self.skipTest("Ikkinchi do'kon yo'q")
+		m, cust = make_customer_member(self.shop, "+998900000303", coin=100)
+		for t in (make_coin_tovar(self.shop, coin=5, faol=0), make_coin_tovar(self.other_shop, coin=5)):
+			with self.assertRaises(frappe.ValidationError):
+				coin.sotib_ol(cust, self.shop, t)
+		self.assertEqual(frappe.db.count("Coin Buyurtma", {"sayt_mijozi": m}), 0)
+
+	def test_sotib_ol_twice_balance_for_one(self):
+		m, cust = make_customer_member(self.shop, "+998900000304", coin=30)
+		t = make_coin_tovar(self.shop, coin=30)
+		with patch("marketplace.sotuv.murojaat._notify"):
+			coin.sotib_ol(cust, self.shop, t)
+			with self.assertRaises(frappe.ValidationError):
+				coin.sotib_ol(cust, self.shop, t)
+		self.assertEqual(frappe.db.get_value("Sayt Mijozi", m, "coin"), 0)
+		self.assertEqual(frappe.db.count("Coin Buyurtma", {"sayt_mijozi": m}), 1)
+
+	def _order(self, phone, price=30, balance=30):
+		m, cust = make_customer_member(self.shop, phone, coin=balance)
+		with patch("marketplace.sotuv.murojaat._notify"):
+			r = coin.sotib_ol(cust, self.shop, make_coin_tovar(self.shop, coin=price))
+		return m, frappe.get_doc("Coin Buyurtma", r["buyurtma"])
+
+	def test_bekor_refunds_once(self):
+		m, b = self._order("+998900000305")
+		b.holat = "Bekor"
+		b.save(ignore_permissions=True)
+		b.reload()
+		b.save(ignore_permissions=True)  # qayta saqlash
+		self.assertEqual(frappe.db.get_value("Sayt Mijozi", m, "coin"), 30)
+		self.assertEqual(frappe.db.count("Coin Harakati", {"sayt_mijozi": m, "turi": "Qaytarildi"}), 1)
+		b.holat = "Yangi"
+		with self.assertRaises(frappe.ValidationError):
+			b.save(ignore_permissions=True)
+
+	def test_bajarildi_then_bekor_refunds(self):
+		m, b = self._order("+998900000307")
+		b.holat = "Bajarildi"
+		b.save(ignore_permissions=True)
+		self.assertEqual(frappe.db.get_value("Sayt Mijozi", m, "coin"), 0)
+		b.holat = "Bekor"
+		b.save(ignore_permissions=True)
+		self.assertEqual(frappe.db.get_value("Sayt Mijozi", m, "coin"), 30)
+
+	def test_seller_cannot_inflate_coin_on_order(self):
+		m, b = self._order("+998900000308")
+		email = self._seller()
+		frappe.set_user(email)
+		doc = frappe.get_doc("Coin Buyurtma", b.name)
+		doc.coin = 9999
+		with self.assertRaises(frappe.PermissionError):
+			doc.save()
+		doc = frappe.get_doc("Coin Buyurtma", b.name)
+		doc.holat = "Bajarildi"
+		doc.save()
+		self.assertEqual(frappe.db.get_value("Coin Buyurtma", b.name, "holat"), "Bajarildi")
+
+	def test_coin_tovar_price_positive(self):
+		with self.assertRaises(frappe.ValidationError):
+			make_coin_tovar(self.shop, coin=0)
+
+	def test_coin_tovar_needs_shop(self):
+		with self.assertRaises(frappe.ValidationError):
+			frappe.get_doc(
+				{"doctype": "Coin Tovar", "nomi": "X", "rasm": "/files/test.png", "coin": 5}
+			).insert(ignore_permissions=True)
+
+	def test_murojaat_manba_has_coin(self):
+		opts = frappe.get_meta("Murojaat").get_field("manba").options.split("\n")
+		self.assertIn("Coin", opts)
+		self.assertLess(opts.index("Coin"), opts.index("Boshqa"))
+
+	def test_harakat_coin_buyurtma_is_link(self):
+		f = frappe.get_meta("Coin Harakati").get_field("coin_buyurtma")
+		self.assertEqual((f.fieldtype, f.options), ("Link", "Coin Buyurtma"))
+
+
