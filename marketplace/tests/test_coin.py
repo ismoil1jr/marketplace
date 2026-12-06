@@ -534,3 +534,57 @@ class CoinKodCase(UnitTestCase):
 			{"h": {"miqdor": 5, "turi": "Referal", "telefon": coin.mask_phone("+998900000502"), "sana": "01.01.2026", "izoh": ""}},
 		)
 		self.assertIn("+998 90 *** ** 02 ro‘yxatdan o‘tdi", out)
+
+
+class ReferalHisobotCase(UnitTestCase):
+	"""Script Report «Referal Hisobot»: do'kon bo'yicha, do'kon xodimi boshqa do'konni ko'rmaydi."""
+
+	setUp = CoinCase.setUp
+	tearDown = CoinCase.tearDown
+	_seller = CoinCase._seller
+
+	def _run(self, filters):
+		from marketplace.marketplace.report.referal_hisobot.referal_hisobot import execute
+
+		return execute(filters)
+
+	def test_referal_hisobot_counts(self):
+		owner = make_sayt_mijozi(self.shop, "+998900000501")
+		coin.harakat(owner, 5, "Referal", dost_telefon="+998900000502")
+		coin.harakat(owner, 5, "Referal", dost_telefon="+998900000503")
+		coin.harakat(owner, 0, "Referal: oldin bor", dost_telefon="+998900000504")
+		coin.harakat(owner, -4, "Xarid")
+		make_sayt_mijozi(self.other_shop, "+998900000505")
+		cols, data = self._run({"shop": self.shop})
+		row = next(r for r in data if r["sayt_mijozi"] == owner)
+		self.assertEqual((row["yangi"], row["oldin_bor"], row["olgan"], row["sarflagan"], row["qoldiq"]), (2, 1, 10, 4, 6))
+		self.assertEqual(
+			[c["fieldname"] for c in cols],
+			["sayt_mijozi", "telefon", "yangi", "oldin_bor", "olgan", "sarflagan", "qoldiq"],
+		)
+
+	def test_no_ledger_rows_excluded_and_sorted(self):
+		empty = make_sayt_mijozi(self.shop, "+998900000511")
+		a = make_sayt_mijozi(self.shop, "+998900000512")
+		b = make_sayt_mijozi(self.shop, "+998900000513")
+		coin.harakat(a, 5, "Referal", dost_telefon="+998900000514")
+		for i in range(3):
+			coin.harakat(b, 5, "Referal", dost_telefon=f"+99890000052{i}")
+		_, data = self._run({"shop": self.shop})
+		names = [r["sayt_mijozi"] for r in data]
+		self.assertNotIn(empty, names)
+		self.assertLess(names.index(b), names.index(a))
+
+	def test_shop_user_cannot_pass_other_shop(self):
+		if not self.other_shop:
+			self.skipTest("Ikkinchi do'kon yo'q")
+		mine = make_sayt_mijozi(self.shop, "+998900000531")
+		theirs = make_sayt_mijozi(self.other_shop, "+998900000532")
+		coin.harakat(mine, 5, "Referal", dost_telefon="+998900000533")
+		coin.harakat(theirs, 5, "Referal", dost_telefon="+998900000534")
+		email = self._seller()
+		frappe.set_user(email)
+		_, data = self._run({"shop": self.other_shop})
+		names = {r["sayt_mijozi"] for r in data}
+		self.assertIn(mine, names)
+		self.assertNotIn(theirs, names)
