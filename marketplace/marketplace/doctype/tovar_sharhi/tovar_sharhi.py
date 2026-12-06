@@ -46,3 +46,8 @@ class TovarSharhi(Document):
 		from marketplace import storefront
 
 		storefront.clear_catalog_cache(self)
+
+
+def on_doctype_update():
+	# Tovar sahifasi va «Barcha sharhlar» so'rovlari (do'kon, tovar, holat bo'yicha) butun jadvalni aylanib chiqmasin
+	frappe.db.add_index("Tovar Sharhi", ["item", "shop", "holat"], index_name="item_shop_holat")
