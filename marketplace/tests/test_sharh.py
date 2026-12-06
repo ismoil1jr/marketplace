@@ -32,6 +32,53 @@ class SharhCase(UnitTestCase):
 		self.assertEqual(doc.javob_bergan, frappe.session.user)
 		self.assertTrue(doc.javob_vaqti)
 
+	def test_manager_cannot_change_customer_fields(self):
+		doc = make_review(self.shop, self.customer, self.item, baho=4)
+		with patch(
+			"marketplace.marketplace.doctype.tovar_sharhi.tovar_sharhi.is_admin", return_value=False
+		):
+			doc.baho = 1
+			with self.assertRaises(frappe.PermissionError):
+				doc.save(ignore_permissions=True)
+			doc.reload()
+			doc.matn = "Boshqa matn"
+			with self.assertRaises(frappe.PermissionError):
+				doc.save(ignore_permissions=True)
+			doc.reload()
+			doc.javob = "Javob"
+			doc.holat = "Yashirilgan"
+			doc.save(ignore_permissions=True)
+			self.assertEqual(doc.holat, "Yashirilgan")
+			doc.reload()
+			doc.flags.mijoz_tahriri = True
+			doc.baho = 2
+			doc.matn = "Yangi"
+			doc.save(ignore_permissions=True)
+			self.assertEqual((doc.baho, doc.matn), (2, "Yangi"))
+
+	def test_matn_stripped_and_cut(self):
+		doc = make_review(self.shop, self.customer, self.item, matn="  " + "a" * 2500 + "  ")
+		self.assertEqual(len(doc.matn), 2000)
+		self.assertEqual(doc.matn, "a" * 2000)
+
+	def test_javob_vaqti_unchanged_when_javob_untouched(self):
+		doc = make_review(self.shop, self.customer, self.item)
+		doc.javob = "Rahmat"
+		doc.save(ignore_permissions=True)
+		vaqt = doc.javob_vaqti
+		doc.holat = "Yashirilgan"
+		doc.save(ignore_permissions=True)
+		self.assertEqual(doc.javob_vaqti, vaqt)
+		self.assertEqual(doc.javob_bergan, frappe.session.user)
+
+	def test_has_permission_cross_shop(self):
+		doc = make_review(self.shop, self.customer, self.item)
+		with patch("marketplace.permissions.is_admin", return_value=False):
+			with patch("marketplace.permissions.get_user_shop", return_value="boshqa-dokon"):
+				self.assertFalse(permissions.shop_doc_has_permission(doc, "read", "x@y.uz"))
+			with patch("marketplace.permissions.get_user_shop", return_value=self.shop):
+				self.assertTrue(permissions.shop_doc_has_permission(doc, "read", "x@y.uz"))
+
 	def test_permission_query_is_shop_scoped(self):
 		with patch("marketplace.permissions.get_user_shop", return_value=self.shop), patch(
 			"marketplace.permissions._no_shop_access", return_value=False

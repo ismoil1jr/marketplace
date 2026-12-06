@@ -30,7 +30,8 @@
    "options": "Shop",
    "reqd": 1,
    "read_only": 1,
-   "in_standard_filter": 1
+   "in_standard_filter": 1,
+   "set_only_once": 1
   },
   {
    "fieldname": "item",
@@ -39,7 +40,8 @@
    "options": "Item",
    "reqd": 1,
    "read_only": 1,
-   "in_standard_filter": 1
+   "in_standard_filter": 1,
+   "set_only_once": 1
   },
   {
    "fieldname": "item_name",
