@@ -393,6 +393,9 @@ html.sf-noscroll, html.sf-noscroll body { overflow: hidden; }
 .sf-stock { color: var(--ok); font-size: 14px; font-weight: 500; }
 .sf-stock--out { color: var(--sale); }
 .sf-desc { margin: 18px 0 0; white-space: pre-line; line-height: 1.55; }
+.sf-about { padding: 0 var(--gutter) calc(var(--buy-h, 150px) + 24px); background: var(--bg); }
+.sf-about__title { display: none; }
+.sf-sheet:has(+ .sf-about) { padding-bottom: 0; }
 .sf-delivery { display: flex; align-items: center; gap: 10px; margin: 18px 0 0; font-size: 14px; }
 .sf-sheet__shop { display: none; }
 
@@ -557,7 +560,8 @@ html.sf-noscroll, html.sf-noscroll body { overflow: hidden; }
 
 	/* Mahsulot sahifasi: rasm chapda, ma'lumot o'ngda */
 	.sf-product { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; max-width: 1180px; margin: 0 auto; padding: 24px var(--gutter); }
-	.sf-gallery { flex-direction: row; gap: 12px; align-self: start; position: sticky; top: 104px; background: none; } /* tepadagi panel ostida */
+	.sf-product { grid-template-areas: "gallery sheet" "about sheet"; grid-template-rows: auto 1fr; align-items: start; }
+	.sf-gallery { grid-area: gallery; flex-direction: row; gap: 12px; align-self: start; background: none; }
 	.sf-gallery__main { flex: 1; min-width: 0; border-radius: 24px; overflow: hidden; background: #fff; }
 	.sf-gallery__track { aspect-ratio: 1 / 1; }
 	/* Uzum kabi: chapda kichik rasmlar ustuni, rasm ustida strelkalar */
@@ -579,7 +583,11 @@ html.sf-noscroll, html.sf-noscroll body { overflow: hidden; }
 	.sf-related .sf-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 	.sf-product:has(+ .sf-related) .sf-sheet { padding-bottom: 0; }
 	.sf-dots { bottom: 16px; }
-	.sf-sheet { margin: 0; padding: 8px 0 0; border-radius: 0; background: none; }
+	.sf-sheet { grid-area: sheet; align-self: start; position: sticky; top: 104px; margin: 0; padding: 8px 0 0; border-radius: 0; background: none; } /* tepadagi panel ostida */
+	.sf-sheet:has(+ .sf-about) { padding-bottom: 0; }
+	.sf-about { grid-area: about; padding: 0; background: none; }
+	.sf-about .sf-about__title { display: block; margin: 8px 0 0; }
+	.sf-about .sf-desc { margin-top: 10px; }
 	.sf-sheet h1 { font-size: 30px; }
 	.sf-buy { position: static; margin-top: 28px; padding: 0; background: none; border: 0; }
 	.sf-sheet__shop { display: inline-block; margin-bottom: 14px; color: var(--muted); font-size: 14px; }

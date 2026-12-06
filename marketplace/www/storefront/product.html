@@ -81,8 +81,6 @@
 		</div>
 		{% endif %}
 
-		{% if product.description %}<div class="sf-desc">{{ product.description }}</div>{% endif %}
-
 		{% if shop.delivery_info %}
 		<p class="sf-delivery"><svg><use href="#i-truck"/></svg>{{ shop.delivery_info }}</p>
 		{% endif %}
@@ -110,6 +108,13 @@
 			{% endif %}
 		</div>
 	</section>
+
+	{% if product.description %}
+	<section class="sf-about">
+		<h2 class="sf-h2 sf-about__title">Tavsif</h2>
+		<div class="sf-desc">{{ product.description }}</div>
+	</section>
+	{% endif %}
 </div>
 
 {% if related %}
