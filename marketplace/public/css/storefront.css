@@ -395,7 +395,8 @@ html.sf-noscroll, html.sf-noscroll body { overflow: hidden; }
 .sf-desc { margin: 18px 0 0; white-space: pre-line; line-height: 1.55; }
 .sf-about { padding: 0 var(--gutter) calc(var(--buy-h, 150px) + 24px); background: var(--bg); }
 .sf-about__title { display: none; }
-.sf-sheet:has(+ .sf-about) { padding-bottom: 0; }
+.sf-sheet:has(+ .sf-about), .sf-product:has(+ .sf-related) .sf-sheet:has(+ .sf-about) { padding-bottom: 0; }
+.sf-product:has(+ .sf-related) .sf-about { padding-bottom: 28px; }
 .sf-delivery { display: flex; align-items: center; gap: 10px; margin: 18px 0 0; font-size: 14px; }
 .sf-sheet__shop { display: none; }
 
@@ -584,8 +585,7 @@ html.sf-noscroll, html.sf-noscroll body { overflow: hidden; }
 	.sf-product:has(+ .sf-related) .sf-sheet { padding-bottom: 0; }
 	.sf-dots { bottom: 16px; }
 	.sf-sheet { grid-area: sheet; align-self: start; position: sticky; top: 104px; margin: 0; padding: 8px 0 0; border-radius: 0; background: none; } /* tepadagi panel ostida */
-	.sf-sheet:has(+ .sf-about) { padding-bottom: 0; }
-	.sf-about { grid-area: about; padding: 0; background: none; }
+	.sf-about, .sf-product:has(+ .sf-related) .sf-about { grid-area: about; padding: 0; background: none; }
 	.sf-about .sf-about__title { display: block; margin: 8px 0 0; }
 	.sf-about .sf-desc { margin-top: 10px; }
 	.sf-sheet h1 { font-size: 30px; }
