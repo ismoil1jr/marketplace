@@ -8,6 +8,8 @@ no_cache = 1
 def get_context(context):
 	coin.remember_ref()
 	shop = storefront.get_shop(frappe.form_dict.shop)
+	# Eski referal havola (/s/<do'kon>?ref=KOD): kirmagan do'st — darhol ro'yxatdan o'tish oynasiga
+	coin.ref_redirect(shop.name, "katalog")
 	catalog = storefront.get_catalog(shop)
 
 	context.shop = shop

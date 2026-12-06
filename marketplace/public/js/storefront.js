@@ -1544,7 +1544,9 @@
 	// Sahifa serverda chiziladi: kirilgach yoki chiqilgach shunchaki qayta yuklanadi.
 	function initAccount() {
 		const box = $("[data-auth-page]");
-		if (box) initAuth(box, (me) => me && setTimeout(() => location.reload(), 400))(null);
+		// Referal havola bilan kelgan do'st ro'yxatdan o'tgach — do'konning o'ziga (xaridga), profilga emas
+		const fromRef = new URLSearchParams(location.search).has("ref");
+		if (box) initAuth(box, (me) => me && setTimeout(() => (fromRef ? location.assign(SF.base) : location.reload()), 400))(null);
 		$("[data-orders-logout]")?.addEventListener("click", async (e) => {
 			const btn = e.currentTarget;
 			// Tasodifan bosilsa chiqib ketmasin — avval so'raladi

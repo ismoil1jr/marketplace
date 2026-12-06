@@ -149,7 +149,33 @@ def referal(shop, phone, yangi, kod):
 def havola(sayt_mijozi):
 	"""Faqat o'qiydi. Kod bo'lmasa (bo'lmasligi kerak) — None."""
 	shop, kod = frappe.db.get_value("Sayt Mijozi", sayt_mijozi, ["shop", "referal_kod"])
-	return f"{frappe.utils.get_url()}/s/{quote(shop)}?ref={kod}" if kod else None
+	# Do'st darhol ro'yxatdan o'tish (telefon raqami) oynasiga tushadi — katalogda kirish joyini qidirmaydi
+	return f"{frappe.utils.get_url()}/s/{quote(shop)}/profil?ref={kod}" if kod else None
+
+
+def ref_yonaltirish(shop, sahifa):
+	"""Referal havola (?ref=KOD) bilan kelganni kerakli joyga yuboradi. sahifa: "katalog" yoki "profil".
+	Kirmagan odam katalogga (eski havola) kelsa — ro'yxatdan o'tish oynasiga; allaqachon kirgan odam ro'yxatdan
+	o'tish oynasiga kelsa — do'konning o'ziga (qayta ro'yxatdan o'tmaydi). Yo'naltirish kerak bo'lmasa — None."""
+	ref = frappe.form_dict.get("ref")
+	if not (isinstance(ref, str) and KOD_RE.match(ref)):
+		return None
+	from marketplace import customers
+
+	kirgan = bool(customers.current_customer())
+	base = f"/s/{quote(shop)}"
+	if sahifa == "katalog" and not kirgan:
+		return f"{base}/profil?ref={ref}"
+	if sahifa == "profil" and kirgan:
+		return base
+	return None
+
+
+def ref_redirect(shop, sahifa):
+	"""ref_yonaltirish kerak bo'lsa — o'sha yerga yuboradi. 302: javob kirish holatiga bog'liq, «doimiy» (301) emas."""
+	if url := ref_yonaltirish(shop, sahifa):
+		frappe.local.flags.redirect_location = url
+		raise frappe.Redirect(302)
 
 
 # ---------------- Coin do'koni ----------------
