@@ -675,6 +675,20 @@ def coin_order_sync(doc, method=None):
 	cb.save()
 
 
+def coin_delivery_cancelled(doc, method=None):
+	"""Delivery Note on_cancel (ERPNext'ning o'z on_cancel'idan keyin): qaytarilgan (Coin Buyurtma «Bekor») coin buyurtmasi
+	yetkazilgan edi, endi yetkazish bekor — sovg'a javonga qaytdi. Buyurtma yetkazilmagan bo'lib qoldi: bekor qilamiz,
+	aks holda zaxira abadiy «Band» bo'lib qoladi."""
+	for so_name in {r.against_sales_order for r in doc.items if r.get("against_sales_order")}:
+		cb = frappe.db.get_value("Sales Order", so_name, "coin_buyurtma")
+		if not cb or frappe.db.get_value("Coin Buyurtma", cb, "holat") != "Bekor":
+			continue
+		so = frappe.get_doc("Sales Order", so_name)
+		if so.docstatus == 1 and flt(so.per_delivered) < 100 and so.status != "Closed":
+			with as_system():
+				so.cancel()
+
+
 # ---------------- Desk «Buyurtmalar» ro'yxati ----------------
 # Dokon yon panelidagi «Buyurtmalar» va sotuvchining Sales Order ro'yxati: to'lovi kutilayotgan buyurtmalar
 # (avvalgidek) + hali topshirilmagan coin buyurtmalar (ular «To'langan» — coin bilan). Frappe ro'yxati va yon panel

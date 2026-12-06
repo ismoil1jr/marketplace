@@ -326,7 +326,10 @@ doc_events = {
 		# coin_order_sync Desk «Cancel»da to'lov holatini «Bekor» qiladi
 		"on_change": ["marketplace.orders.coin_order_sync", "marketplace.orders.sync_buyurtmalar_flag"],
 	},
-	"Delivery Note": {"before_validate": "marketplace.permissions.set_shop"},
+	"Delivery Note": {
+		"before_validate": "marketplace.permissions.set_shop",
+		"on_cancel": "marketplace.orders.coin_delivery_cancelled",
+	},
 }
 
 # Scheduled Tasks

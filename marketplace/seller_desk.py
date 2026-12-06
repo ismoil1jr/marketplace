@@ -1074,6 +1074,17 @@ def mark_cash_received(order: str):
 	return so.payment_status
 
 
+def _allow_zero_valuation_for_coin_gifts(dn):
+	"""Narxsiz kirim qilingan coin sovg'asi 0 tannarxda ayriladi — ERPNext'ning inglizcha «zero valuation rate» xabari chiqmasin."""
+	items = {r.item_code for r in dn.items}
+	if not items:
+		return
+	gifts = set(frappe.get_all("Item", filters={"name": ["in", list(items)], "mp_coin_tovar": ["is", "set"]}, pluck="name"))
+	for r in dn.items:
+		if r.item_code in gifts:
+			r.allow_zero_valuation_rate = 1
+
+
 @frappe.whitelist()
 def mark_delivered(order: str):
 	"""Mijozga topshirildi: ERPNext Delivery Note yaratib submit qiladi — tovar ombordan ayriladi."""
@@ -1093,6 +1104,7 @@ def mark_delivered(order: str):
 	# Ruxsat yuqorida tekshirildi. ERPNext ichida hisob (Account) o'qiladi, sotuvchida unga ruxsat yo'q
 	with as_system():
 		dn = make_delivery_note(so.name)
+		_allow_zero_valuation_for_coin_gifts(dn)
 		dn.insert()
 		dn.submit()
 	so.add_comment("Info", _("Mijozga topshirildi: {0}").format(dn.name))

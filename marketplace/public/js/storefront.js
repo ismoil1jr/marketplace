@@ -1732,13 +1732,13 @@
 			show();
 		});
 
-		// Qoldiq (data-qoldi — mijozlar olishi mumkin): 5 tadan kam bo'lsa «N ta qoldi», 0 — «Tugagan» va tugma yopiq
+		// Qoldiq (data-qoldi — mijozlar olishi mumkin): 5 tadan kam bo'lsa «N ta qoldi», 0 — yozuv yo'q (tugmaning o'zida «Tugagan») va tugma yopiq
 		const stockLabel = (card) => {
 			const el = $("[data-coin-stock]", card);
 			if (!el) return;
 			const left = Number(card.dataset.qoldi) || 0;
-			el.textContent = left <= 0 ? "Tugagan" : left <= 5 ? `${left} ta qoldi` : "";
-			el.hidden = left > 5 || card.classList.contains("is-done");
+			el.textContent = left <= 0 ? "" : left <= 5 ? `${left} ta qoldi` : "";
+			el.hidden = left > 5 || left <= 0 || card.classList.contains("is-done");
 			el.classList.toggle("is-out", left <= 0);
 		};
 		const render = () => {

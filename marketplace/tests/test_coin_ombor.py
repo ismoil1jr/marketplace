@@ -162,6 +162,45 @@ class CoinOmborCase(UnitTestCase):
 			coin_ombor.kirim(t.name, 1, -5)
 		self.assertEqual(bin_qty(t.item, self.warehouse), (0, 0))
 
+	def test_kirim_rejects_nonfinite_negative_and_huge(self):
+		t = self._tovar()
+		for bad in ("nan", "inf", float("inf"), "-inf", -3, 0, "1e999", "abc", None, True, 10001, "10001"):
+			with self.assertRaises(frappe.ValidationError, msg=repr(bad)):
+				coin_ombor.kirim(t.name, bad)
+		for bad in ("nan", "inf", -1, "abc"):
+			with self.assertRaises(frappe.ValidationError, msg=repr(bad)):
+				coin_ombor.kirim(t.name, 1, bad)
+		self.assertEqual(bin_qty(t.item, self.warehouse), (0, 0))
+		coin_ombor.kirim(t.name, 10000)
+		self.assertEqual(bin_qty(t.item, self.warehouse), (10000, 0))
+
+	def test_delivery_of_zero_rate_gift_shows_no_valuation_message(self):
+		from marketplace import seller_desk
+
+		t = self._tovar(soni=1, coin_narx=5)  # narxsiz kirim (tannarxi yo'q)
+		_m, cust = make_customer_member(self.shop, "+998900000811", coin=30)
+		r = coin.sotib_ol(cust, self.shop, t.name)
+		frappe.local.message_log = []
+		dn = seller_desk.mark_delivered(r["order"])
+		self.assertEqual(frappe.db.get_value("Delivery Note Item", {"parent": dn}, "allow_zero_valuation_rate"), 1)
+		self.assertFalse([m for m in frappe.local.message_log if "zero" in str(m).lower()], frappe.local.message_log)
+
+	def test_refund_delivered_gift_then_cancel_dn_releases_reservation(self):
+		from marketplace import seller_desk
+
+		t = self._tovar(soni=2, coin_narx=5)
+		_m, cust = make_customer_member(self.shop, "+998900000812", coin=30)
+		r = coin.sotib_ol(cust, self.shop, t.name)
+		dn = seller_desk.mark_delivered(r["order"])
+		cb = frappe.get_doc("Coin Buyurtma", r["buyurtma"])
+		cb.holat = "Bekor"
+		cb.save(ignore_permissions=True)
+		dn_doc = frappe.get_doc("Delivery Note", dn)
+		dn_doc.cancel()
+		self.assertEqual(frappe.db.get_value("Sales Order", r["order"], "docstatus"), 2)
+		self.assertEqual(bin_qty(t.item, self.warehouse), (2, 0))
+		self.assertEqual(coin_ombor.holat(t.name)["mavjud"], 2)
+
 	def test_kirim_is_shop_scoped(self):
 		t = self._tovar()
 		entries = frappe.db.count("Stock Entry")
@@ -359,7 +398,7 @@ console.log(JSON.stringify({ manual: run({ docstatus: 0, payment_method: "Naqd",
 		from marketplace.tests.test_phone_login import make_customer
 
 		cust = make_customer("+998900000809", "Qoldiq")
-		out = self._tovar(soni=0, coin_narx=1, nomi="Tugagan sovg‘a")
+		out = self._tovar(soni=0, coin_narx=1, nomi="Bo‘sh sovg‘a")
 		few = self._tovar(soni=3, coin_narx=2, nomi="Kam sovg‘a")
 		many = self._tovar(soni=9, coin_narx=3, nomi="Ko‘p sovg‘a")
 		tovarlar = [x for x in coin.sahifa(cust, self.shop)["tovarlar"] if x["name"] in (out.name, few.name, many.name)]
@@ -377,6 +416,7 @@ console.log(JSON.stringify({ manual: run({ docstatus: 0, payment_method: "Naqd",
 		self.assertIn("Tugagan", html[out.name])
 		self.assertRegex(html[out.name], r"data-coin-buy[^>]*disabled")
 		self.assertNotIn("Tugagan", html[few.name])
+		self.assertEqual(html[out.name].count("Tugagan"), 1)  # yozuv va o'chirilgan tugma — bitta «Tugagan»
 		self.assertIn('data-qoldi="3"', html[few.name])
 
 	def test_storefront_js_respects_stock(self):

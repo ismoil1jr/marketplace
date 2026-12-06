@@ -436,7 +436,7 @@
 	</div>
 	<div class="cn-item__body">
 		<h3>{{ t.nomi | e }}</h3>
-		<p class="cn-stock{% if tugagan %} is-out{% endif %}" data-coin-stock{% if qoldi > 5 %} hidden{% endif %}>{% if tugagan %}Tugagan{% elif qoldi <= 5 %}{{ qoldi }} ta qoldi{% endif %}</p>
+		<p class="cn-stock{% if tugagan %} is-out{% endif %}" data-coin-stock{% if qoldi > 5 or tugagan %} hidden{% endif %}>{% if tugagan %}{% elif qoldi <= 5 %}{{ qoldi }} ta qoldi{% endif %}</p>
 		{% if t.tavsif %}<p>{{ t.tavsif | e }}</p>{% endif %}
 		<p class="gl-err cn-err" role="alert" data-coin-err hidden></p>
 		<button type="button" class="gl-btn cn-buy" data-coin-buy{% if tugagan or not t.yetadi %} disabled{% endif %}>{% if tugagan %}Tugagan{% elif t.yetadi %}Coin bilan olish{% else %}Yana {{ t.kerak }} coin kerak{% endif %}</button>

@@ -184,6 +184,9 @@ def holatlar(names: str | list):
 	return qoldiqlar(rows)
 
 
+KIRIM_MAX = 10000  # bir kirim hujjatida eng ko'pi bilan
+
+
 @frappe.whitelist(methods=["POST"])
 def kirim(coin_tovar: str, soni, tannarxi=None, izoh: str | None = None):
 	"""«Kirim qilish» (Coin Tovar formasi): nechta keldi, ixtiyoriy 1 donasining narxi va izoh. Faqat shu Coin Tovar'ni
@@ -196,15 +199,27 @@ def kirim(coin_tovar: str, soni, tannarxi=None, izoh: str | None = None):
 
 def kirim_qil(ct, soni, tannarxi=None, izoh=None):
 	"""Ruxsat chaqiruvchida tekshirilgan. Odatdagi kirim hujjati (Material Receipt, inventory.receive)."""
-	try:
-		qty = flt(soni)
-	except (TypeError, ValueError):
-		qty = 0
-	if qty <= 0 or qty != int(qty) or isinstance(soni, bool):
-		frappe.throw(_("Nechta kelganini yozing: 0 dan katta butun son"), title=_("Kirim"))
-	rate = flt(tannarxi) if tannarxi not in (None, "") else 0.0
-	if rate < 0:
-		frappe.throw(_("1 donasining narxi manfiy bo‘lishi mumkin emas"), title=_("Kirim"))
+	import math
+
+	def _son(v):
+		if isinstance(v, bool) or v is None:
+			return None
+		try:
+			x = float(v)
+		except (TypeError, ValueError, OverflowError):
+			return None
+		return x if math.isfinite(x) else None
+
+	qty = _son(soni)
+	if qty is None or qty <= 0 or qty != int(qty) or qty > KIRIM_MAX:
+		frappe.throw(
+			_("Nechta kelganini yozing: 0 dan katta butun son (bir kirimda {0} tagacha)").format(KIRIM_MAX), title=_("Kirim")
+		)
+	rate = 0.0
+	if tannarxi not in (None, ""):
+		rate = _son(tannarxi)
+		if rate is None or rate < 0:
+			frappe.throw(_("1 donasining narxi manfiy bo‘lishi mumkin emas, son bo‘lishi kerak"), title=_("Kirim"))
 	code = ensure_item(ct)
 	note = _("Coin sovg‘asi kirimi: {0}").format(ct.nomi or ct.name)
 	izoh = (izoh or "").strip()
