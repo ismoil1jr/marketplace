@@ -364,7 +364,8 @@ def item_tovar_id(doc, method=None):
 	"""Item.validate: Tovar ID — do'kon ichida takrorlanmaydigan qisqa raqam (variantda yo'q). Bo'sh bo'lsa — keyingisi."""
 	if not frappe.get_meta("Item").has_field("mp_tovar_id"):
 		return
-	if doc.variant_of or not doc.shop:
+	# Coin sovg'alarining texnik tovari (orders.coin_item) — katalog tovari emas: Sheets/Instagram lidlari unga tushmasin
+	if doc.variant_of or not doc.shop or doc.get("mp_coin_sovga"):
 		doc.mp_tovar_id = 0
 		return
 	if cint(doc.mp_tovar_id) < 1:
@@ -387,10 +388,12 @@ def _next_tovar_id(shop):
 
 def fill_tovar_ids():
 	"""after_migrate: Tovar ID'si yo'q tovarlarga (eski tovarlar) — qo'shilgan tartibida keyingi raqam."""
+	# Coin sovg'alarining texnik tovarida Tovar ID bo'lmaydi (item_tovar_id)
+	frappe.db.sql("update `tabItem` set mp_tovar_id = 0 where ifnull(mp_coin_sovga, 0) = 1 and ifnull(mp_tovar_id, 0) != 0")
 	for shop in frappe.get_all("Shop", pluck="name"):
 		rows = frappe.db.sql(
 			"""select name, ifnull(mp_tovar_id, 0) from `tabItem`
-			where shop = %s and ifnull(variant_of, '') = '' order by creation, name""",
+			where shop = %s and ifnull(variant_of, '') = '' and ifnull(mp_coin_sovga, 0) = 0 order by creation, name""",
 			shop,
 		)
 		last = max((cint(tid) for _name, tid in rows), default=0)
@@ -413,7 +416,7 @@ def sheets_setup(shop: str):
 		script = script.replace(key, value)
 	items = frappe.get_all(
 		"Item",
-		filters={"shop": shop, "variant_of": ["is", "not set"], "disabled": 0},
+		filters={"shop": shop, "variant_of": ["is", "not set"], "disabled": 0, "mp_coin_sovga": 0},
 		fields=["mp_tovar_id as id", "item_name as name", "is_published as published", "mp_tez_kunda as soon"],
 		order_by="mp_tovar_id asc",
 	)
@@ -535,7 +538,7 @@ def lead_items():
 	from marketplace.sotuv.api import _shop
 
 	return frappe.get_all(
-		"Item", filters={"shop": _shop(), "disabled": 0, "variant_of": ["is", "not set"]},
+		"Item", filters={"shop": _shop(), "disabled": 0, "variant_of": ["is", "not set"], "mp_coin_sovga": 0},
 		fields=["name", "item_name", "mp_tovar_id as tid"], order_by="item_name asc", limit_page_length=300,
 	)
 
@@ -605,8 +608,11 @@ def _sync_orders(shop):
 	if not open_leads:
 		return
 	phones = {"+" + r.normal_telefon for r in open_leads}
+	# Coin bilan olingan sovg'a — sotuv emas: mijozning ochiq murojaatini (masalan, Instagram'dagi) «Buyurtma berdi»
+	# qilmaydi va konversiyaga kirmaydi
 	orders = frappe.get_all(
-		"Sales Order", filters={"shop": shop, "docstatus": 1, "mp_placed": 1, "customer_phone": ["in", list(phones)]},
+		"Sales Order",
+		filters={"shop": shop, "docstatus": 1, "mp_placed": 1, "customer_phone": ["in", list(phones)], "payment_method": ["!=", "Coin"]},
 		fields=["name", "customer_phone", "creation"], order_by="creation asc",
 	)
 	for lead in open_leads:
@@ -754,7 +760,7 @@ def item_search(q: str | None = None):
 	shop = _shop()
 	like = f"%{(q or '').strip()}%"
 	return frappe.get_all(
-		"Item", filters={"shop": shop, "disabled": 0, "variant_of": ["is", "not set"]},
+		"Item", filters={"shop": shop, "disabled": 0, "variant_of": ["is", "not set"], "mp_coin_sovga": 0},
 		or_filters=[["item_name", "like", like], ["name", "like", like]],
 		fields=["name", "item_name", "image"], order_by="item_name asc", limit_page_length=20,
 	)

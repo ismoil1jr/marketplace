@@ -432,6 +432,18 @@ CUSTOM_FIELDS = {
 			"search_index": 1,
 			"depends_on": "eval:doc.payment_method=='Coin'",
 		},
+		# Desk «Buyurtmalar» (Dokon yon paneli va sotuvchi ro'yxati): to'lovi kutilayotganlar + hali topshirilmagan coin
+		# buyurtmalar. Frappe filtrlari OR'ni bilmaydi — belgi saqlanadi, orders.sync_buyurtmalar_flag hisoblaydi
+		{
+			"fieldname": "mp_buyurtmalarda",
+			"label": "Buyurtmalar ro‘yxatida",
+			"fieldtype": "Check",
+			"insert_after": "coin_buyurtma",
+			"read_only": 1,
+			"hidden": 1,
+			"no_copy": 1,
+			"search_index": 1,
+		},
 	],
 	"Delivery Note": [
 		{**SHOP_FIELD, "insert_after": "customer"},
@@ -729,6 +741,9 @@ def after_migrate():
 	from marketplace.sotuv.murojaat import fill_tovar_ids
 
 	fill_tovar_ids()
+	from marketplace.orders import sync_buyurtmalar_flags
+
+	sync_buyurtmalar_flags()
 	# Tovar qo'shishda kichik dialog emas, to'liq (soddalashtirilgan) forma ochilsin
 	if not frappe.db.exists("Property Setter", {"doc_type": "Item", "property": "quick_entry"}):
 		make_property_setter("Item", None, "quick_entry", "0", "Check", for_doctype=True, validate_fields_for_doctype=False)

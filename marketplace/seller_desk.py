@@ -29,8 +29,9 @@ NUMBER_CARDS = [
 		[["docstatus", "=", 1], ["payment_status", "=", "Kutilmoqda"]], "#d97706"),
 	("Do'kon: Bekor qilingan", "Sales Order", "Count", None,
 		[["payment_status", "=", "Bekor"]], "#dc2626"),
+	# Coin sovg'alarining texnik tovari (orders.coin_item) sanalmaydi
 	("Do'kon: Tovarlar", "Item", "Count", None,
-		[["disabled", "=", 0], ["variant_of", "is", "not set"]], "#2563eb"),
+		[["disabled", "=", 0], ["variant_of", "is", "not set"], ["mp_coin_sovga", "=", 0]], "#2563eb"),
 	("Do'kon: Kuryerlardagi naqd", "Sales Order", "Sum", "grand_total",
 		[["docstatus", "=", 1], ["mp_cash_status", "in", ["Kuryerda", "Topshirilmoqda"]]], "#ea580c"),
 ]

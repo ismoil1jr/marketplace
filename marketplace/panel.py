@@ -69,7 +69,8 @@ def list_products(shop=None):
 	warehouse = frappe.db.get_value("Shop", shop, "warehouse")
 	items = frappe.get_all(
 		"Item",
-		filters={"shop": shop, "variant_of": ["is", "not set"], "disabled": 0, "item_code": ["not like", "%smoke-test%"]},
+		# Coin sovg'alarining texnik tovari (orders.coin_item) — katalog tovari emas: ro'yxatda «narx yo'q, MXIK yo'q» bo'lib chiqmasin
+		filters={"shop": shop, "variant_of": ["is", "not set"], "disabled": 0, "item_code": ["not like", "%smoke-test%"], "mp_coin_sovga": 0},
 		fields=["name", "item_name", "item_group", "image", "is_published", "has_variants", "mxik_code", "modified"],
 		order_by="modified desc",
 	)
@@ -217,6 +218,9 @@ def _own_item(code, shop):
 	item = frappe.get_doc("Item", code)
 	if item.shop != shop or item.variant_of:
 		raise frappe.PermissionError(_("Bu tovar sizning do'koningizga tegishli emas"))
+	if item.get("mp_coin_sovga"):
+		# Ko'rish, saqlash, saytga chiqarish, arxivlash — hech biri: u faqat coin buyurtmalar qatori uchun
+		raise frappe.PermissionError(_("Bu — coin sovg‘alari uchun texnik tovar, uni o‘zgartirib bo‘lmaydi"))
 	return item
 
 

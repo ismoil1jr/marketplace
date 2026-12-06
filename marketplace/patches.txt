@@ -32,3 +32,4 @@ marketplace.patches.tolangan_buyurtma_oladi
 marketplace.patches.sms_kirish_sozlamalari
 marketplace.patches.referal_kod_toldirish
 marketplace.patches.sharh_indeks
+marketplace.patches.coin_murojaat_yopiq

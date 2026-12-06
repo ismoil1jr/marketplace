@@ -9,7 +9,8 @@ from marketplace.permissions import is_admin
 class CoinBuyurtma(Document):
 	"""Mijozning coin bilan olgan tovari. Yaratish — faqat coin.sotib_ol(); menejer faqat holatni o'zgartiradi.
 	Har biriga buyurtma (Sales Order, «Coin bilan olingan») bog'langan: biri bekor bo'lsa ikkinchisi ham bekor bo'ladi,
-	buyurtma topshirilsa bu «Bajarildi» bo'ladi (orders.coin_order_sync). Coin bir marta qaytadi (Bajarildi'dan keyin ham)."""
+	buyurtma topshirilsa bu «Bajarildi» bo'ladi (orders.coin_order_sync). Coin bir marta qaytadi. Topshirilgan
+	(«Bajarildi») sovg'ani bekor qilish — faqat admin."""
 
 	def validate(self):
 		before = self.get_doc_before_save()
@@ -22,6 +23,29 @@ class CoinBuyurtma(Document):
 					frappe.throw(_("Coin buyurtmada faqat holatni o‘zgartirish mumkin"), frappe.PermissionError)
 		if before.holat == "Bekor" and self.holat != "Bekor":
 			frappe.throw(_("Bekor qilingan buyurtmani qayta ochib bo‘lmaydi"))
+		if before.holat != "Bekor" and self.holat == "Bekor":
+			self._validate_cancel(before)
+
+	def _validate_cancel(self, before):
+		so = (
+			frappe.db.get_value("Sales Order", self.sales_order, ["name", "docstatus", "status", "per_delivered"], as_dict=True)
+			if self.sales_order
+			else None
+		)
+		delivered = before.holat == "Bajarildi" or bool(so and so.docstatus == 1 and flt(so.per_delivered) >= 100)
+		# Sovg'a mijozga berilgan — coin'ni qaytarish (bekor qilish) faqat platforma admini qarori
+		if delivered and not is_admin(frappe.session.user):
+			frappe.throw(
+				_("Sovg‘a mijozga topshirilgan — uni bekor qilib, coin’ni qaytarishni faqat administrator qila oladi"),
+				frappe.PermissionError,
+			)
+		# ERPNext yopilgan (Closed) buyurtmani bekor qildirmaydi: avval uni qayta ochish kerak
+		if so and so.docstatus == 1 and so.status == "Closed" and not flt(so.per_delivered):
+			frappe.throw(
+				_("Buyurtma {0} yopilgan (Closed). Coin buyurtmani bekor qilish uchun avval buyurtmani qayta oching "
+				  "(buyurtma formasida «Status» → «Re-open»).").format(so.name),
+				title=_("Buyurtma yopilgan"),
+			)
 
 	def on_update(self):
 		before = self.get_doc_before_save()

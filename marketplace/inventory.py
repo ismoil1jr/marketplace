@@ -119,6 +119,11 @@ def check_low_stock(shop, item_codes):
 	warehouse = frappe.db.get_value("Shop", shop, "warehouse")
 	if not warehouse or not telegram_bot.token():
 		return
+	# Coin sovg'alarining texnik tovari omborda yo'q — «tugagan» xabari bermaydi
+	technical = set(frappe.get_all("Item", filters={"name": ["in", list(item_codes) or [""]], "mp_coin_sovga": 1}, pluck="name"))
+	item_codes = [c for c in item_codes if c not in technical]
+	if not item_codes:
+		return
 	threshold = low_threshold(shop)
 	stock = stock_of(item_codes, warehouse)
 	lines = []

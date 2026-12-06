@@ -124,7 +124,12 @@ def user_has_permission(doc, ptype=None, user=None):
 
 
 def item_query(user=None):
-	return shop_query(user, "Item")
+	"""Do'kon tovarlari. Coin sovg'alarining texnik tovari (orders.coin_item) do'kon xodimlarining ro'yxatlarida
+	ko'rinmaydi — u katalog tovari emas (buyurtma qatoridan ochsa bo'ladi: shop_doc_has_permission)."""
+	cond = shop_query(user, "Item")
+	if cond and cond != NOTHING:
+		cond += " and ifnull(`tabItem`.mp_coin_sovga, 0) = 0"
+	return cond
 
 
 def kontragent_query(user=None):
@@ -227,14 +232,19 @@ def is_packer(user=None):
 
 
 PAID_STATUS = "To'langan"
-# frappe.get_list(or_filters=...) uchun: kuryer/upakovkaga chiqqan buyurtma (courier_ready bilan bir xil)
+COIN_METHOD = "Coin"
+# frappe.get_list(or_filters=...) uchun: kuryer/upakovkaga chiqqan buyurtmalar — courier_ready'dan kengroq
+# (coin buyurtma ham «To'langan»): ro'yxat qatorlari keyin courier_ready bilan aniq saralanadi (kuryer._rows)
 COURIER_READY_OR = [["mp_aloqa_natija", "=", "Oladi"], ["payment_status", "=", PAID_STATUS]]
 
 
 def courier_ready(so):
 	"""Kuryer bilan yetkaziladigan buyurtma kuryer va upakovkachiga chiqadimi: menejer mijoz bilan gaplashib «Oladi»
-	degan yoki mijoz onlayn oldindan to'lagan (to'lovning o'zi tasdiq — qo'ng'iroq kutilmaydi)."""
-	return so.get("mp_aloqa_natija") == "Oladi" or so.get("payment_status") == PAID_STATUS
+	degan yoki mijoz onlayn oldindan to'lagan (to'lovning o'zi tasdiq — qo'ng'iroq kutilmaydi). Coin bilan olingan
+	sovg'a ham «To'langan», lekin pul to'lanmagan: u faqat menejer «Oladi»sidan keyin (manzil va vaqt aniqlangach)."""
+	if so.get("mp_aloqa_natija") == "Oladi":
+		return True
+	return so.get("payment_status") == PAID_STATUS and so.get("payment_method") != COIN_METHOD
 
 
 def is_supervisor(user=None):
@@ -260,8 +270,9 @@ def sales_order_query(user=None):
 			" and `tabSales Order`.delivery_method = 'Kuryer'"
 			" and (ifnull(`tabSales Order`.mp_courier, '') = {0}"
 			" or (ifnull(`tabSales Order`.mp_courier, '') = ''"
-			" and (`tabSales Order`.mp_aloqa_natija = 'Oladi' or `tabSales Order`.payment_status = {1})))"
-		).format(frappe.db.escape(user), frappe.db.escape(PAID_STATUS))
+			" and (`tabSales Order`.mp_aloqa_natija = 'Oladi' or (`tabSales Order`.payment_status = {1}"
+			" and ifnull(`tabSales Order`.payment_method, '') != {2}))))"
+		).format(frappe.db.escape(user), frappe.db.escape(PAID_STATUS), frappe.db.escape(COIN_METHOD))
 	return cond
 
 

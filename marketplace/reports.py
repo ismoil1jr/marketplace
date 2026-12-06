@@ -15,6 +15,9 @@ from marketplace.permissions import get_user_shop, group_title
 
 PAID = "To'langan"
 CANCELLED = "Bekor"
+# Coin bilan olingan sovg'a (orders.create_coin_order): summasi 0, pul tushmagan — sotuv va buyurtmalar soniga
+# kirmaydi; «To'lov turlari»da alohida qator bo'lib ko'rinadi
+COIN = "Coin"
 ADMIN_ROLES = {"System Manager", "Marketplace Manager"}
 DAILY_MAX_DAYS = 62  # undan uzun davr grafigi oylar bo'yicha
 
@@ -123,9 +126,12 @@ def _pct(cur, prev):
 	return round((flt(cur) - flt(prev)) * 100 / flt(prev), 1)
 
 
-def _so_query(shop, start, end):
+def _so_query(shop, start, end, coin=False):
+	"""coin=True — coin bilan olingan sovg'alar ham (faqat «To'lov turlari»da alohida qator uchun)."""
 	so = frappe.qb.DocType("Sales Order")
 	q = frappe.qb.from_(so).where(so.transaction_date[start:end]).where(so.docstatus > 0).where(so.mp_placed == 1)
+	if not coin:
+		q = q.where(IfNull(so.payment_method, "") != COIN)
 	if shop:
 		q = q.where(so.shop == shop)
 	return so, q
@@ -203,6 +209,7 @@ def _lines_query(shop, start, end):
 		.where(so.transaction_date[start:end])
 		.where(_active(so))
 		.where(so.mp_placed == 1)
+		.where(IfNull(so.payment_method, "") != COIN)
 	)
 	if shop:
 		q = q.where(so.shop == shop)
@@ -293,7 +300,7 @@ def _categories(shop, start, end):
 
 
 def _payment_methods(shop, start, end):
-	so, q = _so_query(shop, start, end)
+	so, q = _so_query(shop, start, end, coin=True)
 	method = IfNull(so.payment_method, "")
 	paid = so.payment_status == PAID
 	rows = (

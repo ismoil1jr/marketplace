@@ -351,7 +351,9 @@ def _guess_item(shop, title):
 	if not text:
 		return None
 	best, size = None, 0
-	for item in frappe.get_all("Item", filters={"shop": shop, "disabled": 0, "variant_of": ["is", "not set"]}, fields=["name", "item_name"]):
+	for item in frappe.get_all(
+		"Item", filters={"shop": shop, "disabled": 0, "variant_of": ["is", "not set"], "mp_coin_sovga": 0}, fields=["name", "item_name"]
+	):
 		for word in (item.name, item.item_name):
 			word = (word or "").strip().lower()
 			if len(word) >= 3 and word in text and len(word) > size:

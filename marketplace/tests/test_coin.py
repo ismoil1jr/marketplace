@@ -330,14 +330,16 @@ class CoinShopCase(UnitTestCase):
 		b = frappe.get_doc("Coin Buyurtma", r["buyurtma"])
 		self.assertEqual((b.holat, b.coin), ("Yangi", 30))
 		lead = frappe.get_doc("Murojaat", b.murojaat)
-		self.assertEqual((lead.manba, lead.holat, lead.shop), ("Coin", "Yangi", self.shop))
+		# Murojaat — yozuv sifatida (buyurtmaga bog'langan, yopiq): ish buyurtmaning o'zida (Sotuv paneli «Yangi»)
+		self.assertEqual((lead.manba, lead.holat, lead.shop, lead.buyurtma), ("Coin", "Buyurtma berdi", self.shop, b.sales_order))
 		self.assertIn("30 coin", lead.izoh)
 
 	def test_sotib_ol_notifies_once(self):
+		"""Bitta xarid — bitta xabar (buyurtma haqida, «Coin bilan olingan»); murojaat jim yoziladi."""
 		m, cust = make_customer_member(self.shop, "+998900000306", coin=30)
-		with patch("marketplace.sotuv.murojaat._notify") as n:
+		with patch("marketplace.sotuv.murojaat._notify") as lead_n, patch("marketplace.orders._notify_coin_order") as order_n:
 			coin.sotib_ol(cust, self.shop, make_coin_tovar(self.shop, coin=30))
-		self.assertEqual(n.call_count, 1)
+		self.assertEqual((order_n.call_count, lead_n.call_count), (1, 0))
 
 	def test_sotib_ol_not_enough(self):
 		m, cust = make_customer_member(self.shop, "+998900000302", coin=10)

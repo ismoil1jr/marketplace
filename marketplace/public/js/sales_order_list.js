@@ -68,9 +68,9 @@
 			);
 		});
 	};
-	// Avval hali yakunlanmagan buyurtmalar (to'lovi kutilayotganlar va to'langan/coin bilan olingan, lekin hali
-	// topshirilmaganlar — yon paneldagi «Buyurtmalar» bilan bir xil); boshqalarini "To'lov holati" filtrida tanlaydi
-	settings.filters = [["payment_status", "!=", "Bekor"], ["per_delivered", "<", 100]];
+	// Yon paneldagi «Buyurtmalar» bilan bir xil: to'lovi kutilayotganlar va hali topshirilmagan coin buyurtmalar
+	// (orders.sync_buyurtmalar_flag — Frappe ro'yxati OR filtrni bilmaydi). Boshqalarini filtr olib tashlab ko'radi
+	settings.filters = [["mp_buyurtmalarda", "=", 1]];
 	settings.get_indicator = (doc) => {
 		const coin = coin_indicator(doc);
 		if (coin) return coin;

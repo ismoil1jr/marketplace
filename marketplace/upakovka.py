@@ -42,7 +42,10 @@ def _filters(shop, tab):
 
 def _confirmed(so):
 	"""Kuryer bilan yetkaziladigan buyurtma menejer "Oladi" degandan yoki mijoz onlayn to'lagandan keyin tayyorlanadi
-	(kuryer ham shundan keyin ko'radi); o'zi olib ketadigan — saytda yakunlangani bilan."""
+	(kuryer ham shundan keyin ko'radi); o'zi olib ketadigan — saytda yakunlangani bilan. Coin bilan olingan sovg'a —
+	har doim menejer «Oladi»sidan keyin (u mijoz bilan gaplashib, qachon va qanday olishini aniqlaydi)."""
+	if so.get("payment_method") == "Coin":
+		return courier_ready(so)
 	return so.delivery_method != "Kuryer" or courier_ready(so)
 
 
@@ -88,7 +91,10 @@ def orders(tab: str = "todo"):
 	out = [{**_row(r), "lines": lines.get(r.name, [])} for r in rows]
 	counts = {}
 	for t in ("todo", "done"):
-		found = frappe.get_all("Sales Order", filters=_filters(shop, t), fields=["delivery_method", "mp_aloqa_natija", "payment_status"], limit_page_length=0)
+		found = frappe.get_all(
+			"Sales Order", filters=_filters(shop, t), fields=["delivery_method", "mp_aloqa_natija", "payment_status", "payment_method"],
+			limit_page_length=0,
+		)
 		counts[t] = sum(1 for r in found if _confirmed(r))
 	return {"shop_name": frappe.db.get_value("Shop", shop, "shop_name") or shop, "rows": out, "counts": counts}
 

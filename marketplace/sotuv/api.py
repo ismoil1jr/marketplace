@@ -158,7 +158,7 @@ def _state(so):
 	if so.docstatus == 2 or so.payment_status == CANCELLED:
 		return "Bekor qilingan"
 	if so.get("payment_method") == COIN:
-		return "Coin bilan olingan"
+		return "Coin · topshirildi" if flt(so.get("per_delivered")) >= 100 else "Coin bilan olingan"
 	if so.payment_status == PAID:
 		return "To'langan"
 	if not so.mp_placed:
@@ -242,12 +242,20 @@ def get_order(name: str):
 		           and not (so.payment_status == "To'langan" and so.payment_method != "Naqd"),
 		# Kuryer buyurtmani menejer "Oladi" deganidan yoki onlayn to'langanidan keyin ko'radi (permissions.courier_ready)
 		"courier_open": _courier_open(so), "confirmed": courier_ready(so),
+		# Coin sovg'asini o'zi olib ketadi: upakovkachi menejer «Oladi»sini kutadi
+		"packer_wait": _coin_pickup_open(so) and not courier_ready(so),
 	}
 
 
 def _courier_open(so):
 	"""Kuryer yetkazishi kerak bo'lgan, hali topshirilmagan buyurtma — manzilni aniqlashtirsa bo'ladi."""
 	return so.get("delivery_method") == "Kuryer" and so.docstatus == 1 and so.payment_status != CANCELLED and flt(so.per_delivered) < 100
+
+
+def _coin_pickup_open(so):
+	"""Mijoz o'zi olib ketadigan, hali topshirilmagan coin sovg'asi: upakovkachi menejer «Oladi»sidan keyin tayyorlaydi."""
+	return (so.get("payment_method") == COIN and so.get("delivery_method") != "Kuryer" and so.docstatus == 1
+	        and so.payment_status != CANCELLED and flt(so.per_delivered) < 100)
 
 
 def mandatory_info(shop, phone, so=None):
@@ -374,6 +382,10 @@ def save_result(order: str, kanal: str, natija: str, izoh: str | None = None, ke
 	if extra and natija == "Oladi":
 		add_lines(so, extra)
 	manzil = (manzil or "").strip()[:500]
+	# Coin sovg'asi kuryerga «Oladi» bilan o'tadi — manzilsiz o'tmasin (saytdagi kuryer buyurtmasidagi qoida: 5+ belgi)
+	if (natija == "Oladi" and so.payment_method == COIN and _courier_open(so)
+	        and len(manzil or (so.get("delivery_address") or "").strip()) < 5):
+		frappe.throw(_("Kuryer uchun yetkazish manzilini yozing: mijoz bilan aniqlashtiring"), title=_("Manzil"))
 	if manzil and _courier_open(so) and manzil != (so.get("delivery_address") or "").strip():
 		so.db_set("delivery_address", manzil, update_modified=False)
 		so.add_comment("Info", _("Manzil aniqlashtirildi: {0}").format(manzil))
@@ -414,6 +426,11 @@ def save_result(order: str, kanal: str, natija: str, izoh: str | None = None, ke
 		from marketplace.seller_desk import notify_couriers
 
 		notify_couriers(so)
+	elif natija == "Oladi" and not was_confirmed and _coin_pickup_open(so):
+		# Coin sovg'asini mijoz o'zi olib ketadi — upakovkachi menejer tasdig'idan keyin tayyorlaydi
+		from marketplace.upakovka import notify_packers
+
+		notify_packers(so)
 	return {"name": log.name, "cancelled": bool(cancel)}
 
 

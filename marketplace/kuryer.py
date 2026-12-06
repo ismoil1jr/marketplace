@@ -10,7 +10,7 @@ from frappe import _
 from frappe.utils import cint, flt
 
 from marketplace import kassa
-from marketplace.permissions import COURIER_READY_OR, require_roles
+from marketplace.permissions import COURIER_READY_OR, courier_ready, require_roles
 from marketplace.setup import COURIER_ROLE, SELLER_ROLE, SUPERVISOR_ROLE
 
 
@@ -41,9 +41,23 @@ def _filters(shop, tab):
 	return {**base, "per_delivered": ["<", 100], "payment_status": ["!=", "Bekor"]}, COURIER_READY_OR
 
 
-def _count(shop, tab):
+def _rows(shop, tab, fields, order_by="creation desc", limit=0):
+	"""Ro'yxat qatorlari. Faol ro'yxat — faqat kuryerga chiqqanlari (permissions.courier_ready): or_filters kengroq
+	(coin bilan olingan sovg'a ham «To'langan», lekin menejer «Oladi»sini kutadi) — aniq saralash shu yerda."""
 	filters, or_filters = _filters(shop, tab)
-	return len(frappe.get_list("Sales Order", filters=filters, or_filters=or_filters, pluck="name", limit_page_length=0))
+	if tab == "done":
+		return frappe.get_list("Sales Order", filters=filters, fields=fields, order_by=order_by, limit_page_length=limit)
+	need = ["mp_aloqa_natija", "payment_status", "payment_method"]
+	rows = frappe.get_list(
+		"Sales Order", filters=filters, or_filters=or_filters, fields=list(dict.fromkeys(fields + need)), order_by=order_by,
+		limit_page_length=0,
+	)
+	rows = [r for r in rows if courier_ready(r)]
+	return rows[:limit] if limit else rows
+
+
+def _count(shop, tab):
+	return len(_rows(shop, tab, ["name"]))
 
 
 def _state(so):
@@ -97,14 +111,10 @@ def deliveries(tab: str = "active"):
 	shop = _shop()
 	shop_name = frappe.db.get_value("Shop", shop, "shop_name") or shop
 	tab = "done" if tab == "done" else "active"
-	filters, or_filters = _filters(shop, tab)
-	rows = frappe.get_list(
-		"Sales Order",
-		filters=filters,
-		or_filters=or_filters,
-		fields=FIELDS,
+	rows = _rows(
+		shop, tab, FIELDS,
 		order_by="mp_delivered_at desc, creation desc" if tab == "done" else "creation desc",
-		limit_page_length=50 if tab == "done" else 200,
+		limit=50 if tab == "done" else 200,
 	)
 	counts = {t: _count(shop, t) for t in ("active", "done")}
 	loyal = _loyal(shop, [so.customer_phone for so in rows])

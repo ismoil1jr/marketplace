@@ -157,7 +157,7 @@ def havola(sayt_mijozi):
 
 def sotib_ol(customer, shop, coin_tovar):
 	"""Mijoz coin bilan tovar oladi: coin darhol yechiladi, Coin Buyurtma, unga bog'langan buyurtma (Sales Order —
-	Desk «Buyurtmalar»da va mijozning «Aktiv» tabida «Coin bilan olingan») va menejerga Murojaat yaratiladi.
+	Desk «Buyurtmalar»da va mijozning «Aktiv» tabida «Coin bilan olingan») va Murojaat yozuvi yaratiladi.
 	Tekshiruvlar hech narsa yaratishdan OLDIN (qator qulflangan holda); buyurtma yaratilmasa — hech narsa yozilmaydi,
 	coin yechilmaydi. {"buyurtma": nom, "qoldiq": int, "order": Sales Order, "url": buyurtma sahifasi}"""
 	from marketplace import orders
@@ -188,10 +188,12 @@ def sotib_ol(customer, shop, coin_tovar):
 		so = orders.create_coin_order(shop, customer, m.phone, tovar.nomi, narx, b.name)
 		frappe.db.set_value("Coin Buyurtma", b.name, "sales_order", so.name, update_modified=False)
 		harakat(m.name, -narx, "Xarid", coin_buyurtma=b.name, izoh=tovar.nomi)
-		# To'g'ridan-to'g'ri yaratamiz (save_lead emas): ochiq lid dedup'i bu so'rovni yutib yubormasin
+		# To'g'ridan-to'g'ri yaratamiz (save_lead emas): ochiq lid dedup'i bu so'rovni yutib yubormasin. Murojaat — yozuv
+		# (CRM tarixi): u o'z buyurtmasi bilan yopiq («Buyurtma berdi»), menejer ishi buyurtmaning o'zida (Sotuv paneli
+		# «Yangi»). Ochiq qolsa menejer ikki joyda ko'rar va murojaatdan ikkinchi (pullik) buyurtma yaratib qo'yishi mumkin edi
 		lead = frappe.get_doc(
 			{
-				"doctype": "Murojaat", "shop": shop, "telefon": m.phone, "ism": ism, "manba": "Coin", "holat": "Yangi",
+				"doctype": "Murojaat", "shop": shop, "telefon": m.phone, "ism": ism, "manba": "Coin", "holat": "Buyurtma berdi",
 				"tovar_nomi": tovar.nomi, "buyurtma": so.name,
 				"izoh": f"Coin bilan: {tovar.nomi} ({narx} coin) · {b.name} · buyurtma {so.name}",
 			}
@@ -200,10 +202,8 @@ def sotib_ol(customer, shop, coin_tovar):
 	except Exception:
 		frappe.db.rollback(save_point="coin_sotib_ol")
 		raise
-	from marketplace.sotuv import murojaat
-
+	# Bitta xarid — bitta xabar (buyurtma haqida, «🪙 Coin bilan olingan: …»); murojaat jim yoziladi
 	orders._notify_coin_order(so)
-	murojaat._notify(lead)
 	return {"buyurtma": b.name, "qoldiq": balans - narx, "order": so.name, "url": f"/s/{quote(shop)}/buyurtma/{so.name}"}
 
 

@@ -15,7 +15,7 @@ def execute(filters=None):
 	to_date = getdate(filters.to_date or today())
 
 	so = frappe.qb.DocType("Sales Order")
-	from frappe.query_builder.functions import Count, Sum
+	from frappe.query_builder.functions import Count, IfNull, Sum
 	from pypika import Case
 
 	paid = Case().when(so.payment_status == "To'langan", so.grand_total).else_(0)
@@ -34,6 +34,8 @@ def execute(filters=None):
 		)
 		.where((so.shop.isnotnull()) & (so.docstatus.isin([1, 2])))
 		.where(so.transaction_date.between(from_date, to_date))
+		# Coin bilan olingan sovg'a (summasi 0, pul tushmagan) — savdo va buyurtmalar soniga kirmaydi
+		.where(IfNull(so.payment_method, "") != "Coin")
 		.groupby(so.shop)
 	)
 	if filters.shop:
@@ -47,7 +49,7 @@ def execute(filters=None):
 		r.shop: r.cnt
 		for r in frappe.get_all(
 			"Item",
-			filters={"shop": ["is", "set"], "disabled": 0, "variant_of": ["is", "not set"]},
+			filters={"shop": ["is", "set"], "disabled": 0, "variant_of": ["is", "not set"], "mp_coin_sovga": 0},
 			fields=["shop", {"COUNT": "*", "as": "cnt"}],
 			group_by="shop",
 		)

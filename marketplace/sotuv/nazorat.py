@@ -342,9 +342,14 @@ def _waiting(shop):
 	names = {u: get_fullname(u) for u in users}
 	for r in callbacks:
 		r.menejer_ismi = names.get(r.menejer)
+	from marketplace.sotuv.api import _coin_filters
+
 	site = order_filters("yangi", shop)
+	# Sotuv panelidagi «Yangi» bilan bir xil: coin bilan olingan, menejer hali gaplashmagan sovg'alar ham
+	coin_site = _coin_filters("yangi", shop)
 	if not shop:
 		site.pop("shop", None)
+		coin_site.pop("shop", None)
 	oldest = new[0].creation if new else None
 	return {
 		"new_count": len(new),
@@ -355,7 +360,7 @@ def _waiting(shop):
 		"callback_count": frappe.db.count("Murojaat", callback_filters),
 		"callback_overdue": frappe.db.count("Murojaat", {**callback_filters, "keyingi_qongiroq": ["<", today()]}),
 		"callbacks": callbacks,
-		"site_orders": frappe.db.count("Sales Order", site),
+		"site_orders": frappe.db.count("Sales Order", site) + frappe.db.count("Sales Order", coin_site),
 		"now": str(now_datetime()),
 		"today": today(),
 	}
@@ -403,7 +408,8 @@ def _managers(shop, start, end):
 			sold.setdefault(lg.menejer, set()).add(lg.buyurtma)
 	orders = _orders([name for names in sold.values() for name in names])
 	for user, names in sold.items():
-		alive = [orders[n] for n in names if _alive(orders.get(n))]
+		# Coin bilan olingan sovg'ani tasdiqlash («Oladi») — sotuv emas (pul yo'q, mijoz coin'ini sarflagan)
+		alive = [orders[n] for n in names if _alive(orders.get(n)) and orders[n].payment_method != COIN_SOURCE]
 		people[user]["sales"] = len(alive)
 		people[user]["sales_amount"] = flt(sum(o.grand_total for o in alive))
 		people[user]["paid_amount"] = flt(sum(o.grand_total for o in alive if _paid(o)))

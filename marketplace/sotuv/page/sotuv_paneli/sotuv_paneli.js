@@ -33,6 +33,7 @@ const MP_STATE_CLS = {
 	"Naqd — to'lanmagan": "blue",
 	"To'langan": "green",
 	"Coin bilan olingan": "yellow",
+	"Coin · topshirildi": "green",
 	"Bekor qilingan": "red",
 };
 const MP_STATE_HINT = {
@@ -40,7 +41,8 @@ const MP_STATE_HINT = {
 	"To'lov kutilmoqda": "Payme/Click to‘lovi kutilmoqda",
 	"Naqd — to'lanmagan": "naqd, topshirishda to‘laydi",
 	"To'langan": "pul tushgan",
-	"Coin bilan olingan": "mijoz do‘kon coin’lari bilan olgan sovg‘a — pul olinmaydi; manzil va yetkazishni aniqlang",
+	"Coin bilan olingan": "mijoz do‘kon coin’lari bilan olgan sovg‘a — pul olinmaydi; mijoz bilan gaplashib, «Oladi» bilan tasdiqlang",
+	"Coin · topshirildi": "coin bilan olingan sovg‘a mijozga topshirilgan",
 	"Bekor qilingan": "buyurtma bekor",
 };
 const mp_state_pill = (state) => `<span class="indicator-pill ${MP_STATE_CLS[state] || "gray"}">${frappe.utils.escape_html(__(state))}</span>`;
@@ -346,6 +348,7 @@ class SotuvPaneli {
 			${d.courier_open ? (d.confirmed
 				? `<div class="small mp-sp__conf is-ok">✅ ${__("Tasdiqlangan — kuryer yetkazishni ko‘radi")}</div>`
 				: `<div class="small mp-sp__conf">⏳ ${__("Kuryer hali ko‘rmaydi: mijoz bilan gaplashib, manzilni aniqlang va «Oladi»ni belgilang")}</div>`) : ""}
+			${d.packer_wait ? `<div class="small mp-sp__conf">⏳ ${__("Upakovkachi hali tayyorlamaydi: mijoz bilan gaplashib, «Oladi»ni belgilang")}</div>` : ""}
 			${pin_html}
 			${this.must_html(d.mandatory)}
 			<div class="mp-sp__sec">${__("Xarid qilingan tovarlar")}</div>

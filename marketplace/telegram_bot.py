@@ -683,6 +683,31 @@ def notify_new_order(order):
 				frappe.log_error(f"Telegram: {chat_id} ga yuborilmadi: {e}", "Telegram bot")
 
 
+def notify_coin_order(order):
+	"""Navbatdan (worker): coin bilan olingan sovg'a — BITTA xabar har chatga (do'kon egalari, platforma admini va
+	murojaat menejerlari; bir chat bir necha ro'yxatda bo'lsa ham bir marta). Summa yo'q — «🪙 Coin bilan olingan»."""
+	if not token():
+		return
+	so = frappe.get_doc("Sales Order", order)
+	shop = frappe.db.get_value("Shop", so.shop, ["shop_name", "telegram_ids", "murojaat_telegram_ids"], as_dict=True)
+	if not shop:
+		return
+	text = order_text(so, shop.shop_name)
+	url = f"{site_url()}/desk/sales-order/{so.name}"
+	button = {"inline_keyboard": [[{"text": "📦 Buyurtmani ko'rish", "url": url}]]}
+	for chat_id in dict.fromkeys(_ids(shop.telegram_ids) + admin_ids() + _ids(shop.murojaat_telegram_ids)):
+		try:
+			send(chat_id, text, reply_markup=button)
+		except TelegramError as e:
+			if e.code == 400 and ("button" in str(e).lower() or "url" in str(e).lower()):
+				try:  # lokal manzil tugmaga qabul qilinmaydi — havola matnda
+					send(chat_id, f"{text}\n\n{url}")
+				except TelegramError as e2:
+					frappe.log_error(f"Telegram: {chat_id} ga yuborilmadi: {e2}", "Telegram bot")
+			else:
+				frappe.log_error(f"Telegram: {chat_id} ga yuborilmadi: {e}", "Telegram bot")
+
+
 def notify_new_lead(name):
 	"""Navbatdan (worker): yangi murojaat — do'konning menejerlariga (Shop.murojaat_telegram_ids) xabar va
 	«Murojaatni ochish» tugmasi (Sotuv paneli shu murojaat bilan ochiladi)."""
@@ -716,6 +741,8 @@ def order_text(so, shop_name):
 	from marketplace.storefront import fmt_sum
 
 	esc = html.escape
+	if so.get("payment_method") == "Coin":
+		return _coin_order_text(so, shop_name)
 	lines = [f"🛒 <b>Yangi buyurtma</b> · {esc(shop_name)}", f"<code>{esc(so.name)}</code>", ""]
 	lines.append(f"👤 {esc(so.customer_name or '')}" + (f", {esc(so.customer_phone)}" if so.get("customer_phone") else ""))
 	lines.append("")
@@ -732,6 +759,20 @@ def order_text(so, shop_name):
 		if so.delivery_method == "O'zim olaman":
 			addr = " — mijoz do'kondan o'zi olib ketadi"
 		lines.append(f"🚚 {esc(so.delivery_method)}{addr}")
+	return "\n".join(lines)
+
+
+def _coin_order_text(so, shop_name):
+	"""Coin bilan olingan sovg'a: summa («0 so'm») emas — necha coin; to'lov — coin bilan; menejer tasdig'i kerak."""
+	from marketplace.orders import coin_order_subject
+
+	esc = html.escape
+	lines = [f"<b>{esc(coin_order_subject(so))}</b>", f"🏪 {esc(shop_name)}", "", "💳 To'lov: coin bilan (pul olinmaydi)"]
+	if so.get("delivery_method") == "O'zim olaman":
+		lines.append("🚚 Mijoz do'kondan o'zi olib ketadi")
+	elif so.get("delivery_method"):
+		lines.append(f"🚚 {esc(so.delivery_method)} — {esc(so.delivery_address) if so.get('delivery_address') else 'manzil yozilmagan'}")
+	lines.append("📞 Mijoz bilan gaplashib, Sotuv panelida «Oladi»ni belgilang — shundan keyin kuryer va upakovkachi ko'radi")
 	return "\n".join(lines)
 
 

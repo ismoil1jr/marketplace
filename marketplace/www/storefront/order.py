@@ -31,11 +31,10 @@ def get_context(context):
 	order.pay_title = PAY_TITLES.get(order.payment_method) or "Tanlanmagan"
 	order.delivery_title = DELIVERY_TITLES.get(order.delivery_method) or order.delivery_method
 	# Coin bilan olingan sovg'a: to'lov yo'q (to'lov tugmalari, chek PDF chiqmaydi), summa o'rniga coin.
-	# Kuryer bilan yetkaziladigan bo'lsa — mijoz manzilni topshirilguncha yozib/tuzatib qo'yadi (orders.update_address)
+	# Kuryer bilan yetkaziladigan bo'lsa — mijoz manzilni buyurtma kuryerga berilguncha (menejer «Oladi»sigacha)
+	# yozib/tuzatib qo'yadi (orders.update_address)
 	order.coin = order.payment_method == orders.COIN
-	context.coin_address_edit = (
-		order.coin and order.state == "coin" and order.delivery_method == "Kuryer" and not order.mp_courier
-	)
+	context.coin_address_edit = orders.coin_address_editable(order)
 	if order.state == "cancelled":
 		order.pay_status_title = "Bekor qilingan"
 	elif order.coin:
