@@ -1,7 +1,11 @@
+from unittest.mock import MagicMock, patch
+
 import frappe
 from frappe.tests import UnitTestCase
+from frappe.utils import now_datetime
 
-from marketplace import coin, tg_login
+from marketplace import coin, phone_login, tg_login
+from marketplace.tests.test_phone_login import PhoneLoginCase
 
 
 def make_sayt_mijozi(shop, phone):
@@ -126,3 +130,144 @@ class CoinCase(UnitTestCase):
 		row = frappe.get_all("Coin Harakati", {"sayt_mijozi": m}, ["miqdor", "izoh"])[0]
 		self.assertEqual(row.miqdor, 7)
 		self.assertIn(email, row.izoh)
+
+
+def past_order(shop, phone=None, customer=None, docstatus=1):
+	"""Do'konda oldingi buyurtma (db_insert — ERPNext tekshiruvisiz; tearDown'da rollback)."""
+	vals = {
+		"doctype": "Sales Order", "name": frappe.generate_hash(length=10), "shop": shop,
+		"customer": customer or "Sinov", "customer_phone": phone, "docstatus": docstatus,
+		"transaction_date": frappe.utils.today(), "creation": now_datetime(), "modified": now_datetime(),
+		"owner": "Administrator", "modified_by": "Administrator",
+	}
+	frappe.get_doc(vals).db_insert()
+
+
+class ReferalCase(CoinCase):
+	"""Referal: yangi do'st +5, bazada bor +0, o'zi taklif qilish va boshqa do'kon kodi e'tiborsiz."""
+
+	def test_new_friend_gives_5(self):
+		owner = make_sayt_mijozi(self.shop, "+998900000201"); kod = coin.ensure_kod(owner)
+		self.assertTrue(coin.yangi_mijozmi(self.shop, "+998900000202"))
+		friend = make_sayt_mijozi(self.shop, "+998900000202")
+		coin.referal(self.shop, "+998900000202", True, kod)
+		self.assertEqual(frappe.db.get_value("Sayt Mijozi", owner, "coin"), 5)
+		self.assertEqual(frappe.db.get_value("Sayt Mijozi", friend, "taklif_qilgan"), owner)
+		self.assertEqual(frappe.db.get_value("Sayt Mijozi", friend, "coin"), 0)
+
+	def test_known_friend_gives_0_row(self):
+		owner = make_sayt_mijozi(self.shop, "+998900000203"); kod = coin.ensure_kod(owner)
+		make_sayt_mijozi(self.shop, "+998900000204")
+		self.assertFalse(coin.yangi_mijozmi(self.shop, "+998900000204"))
+		coin.referal(self.shop, "+998900000204", False, kod)
+		rows = frappe.get_all("Coin Harakati", {"sayt_mijozi": owner}, ["miqdor", "turi"])
+		self.assertEqual([(r.miqdor, r.turi) for r in rows], [(0, "Referal: oldin bor")])
+
+	def test_friend_with_past_order_is_known(self):
+		past_order(self.shop, "+998 90 000 02 05")
+		self.assertFalse(coin.yangi_mijozmi(self.shop, "+998900000205"))
+
+	def test_draft_order_does_not_count(self):
+		past_order(self.shop, "+998 90 000 02 15", docstatus=0)
+		self.assertTrue(coin.yangi_mijozmi(self.shop, "+998900000215"))
+
+	def test_customer_mp_phone_order_is_known(self):
+		cust = frappe.db.get_value("Customer", {}, "name")
+		if not cust:
+			self.skipTest("Customer yo'q")
+		old = frappe.db.get_value("Customer", cust, "mp_phone")
+		frappe.db.set_value("Customer", cust, "mp_phone", "+998900000216", update_modified=False)
+		past_order(self.shop, None, customer=cust)
+		self.assertFalse(coin.yangi_mijozmi(self.shop, "+998900000216"))
+		if self.other_shop:
+			self.assertTrue(coin.yangi_mijozmi(self.other_shop, "+998900000216"))
+
+	def test_member_of_other_shop_is_new_here(self):
+		if not self.other_shop:
+			self.skipTest("Ikkinchi do'kon yo'q")
+		make_sayt_mijozi(self.other_shop, "+998900000206")
+		self.assertTrue(coin.yangi_mijozmi(self.shop, "+998900000206"))
+
+	def test_self_referral_ignored(self):
+		owner = make_sayt_mijozi(self.shop, "+998900000207")
+		self.assertIsNone(coin.referal(self.shop, "+998900000207", False, coin.ensure_kod(owner)))
+
+	def test_code_from_other_shop_ignored(self):
+		if not self.other_shop:
+			self.skipTest("Ikkinchi do'kon yo'q")
+		owner = make_sayt_mijozi(self.other_shop, "+998900000208")
+		self.assertIsNone(coin.referal(self.shop, "+998900000209", True, coin.ensure_kod(owner)))
+		self.assertEqual(frappe.db.get_value("Sayt Mijozi", owner, "coin"), 0)
+
+	def test_once_per_pair(self):
+		owner = make_sayt_mijozi(self.shop, "+998900000210"); kod = coin.ensure_kod(owner)
+		make_sayt_mijozi(self.shop, "+998900000211")
+		coin.referal(self.shop, "+998900000211", True, kod)
+		self.assertIsNone(coin.referal(self.shop, "+998900000211", True, kod))
+		self.assertEqual(frappe.db.get_value("Sayt Mijozi", owner, "coin"), 5)
+
+	def test_ref_cookie_only_for_valid_code(self):
+		old = frappe.local.cookie_manager if hasattr(frappe.local, "cookie_manager") else None
+		frappe.local.cookie_manager = MagicMock()
+		try:
+			for bad in ("<script>", "A" * 200, "abcdefgh", ""):
+				frappe.form_dict.ref = bad; coin.remember_ref()
+			frappe.local.cookie_manager.set_cookie.assert_not_called()
+			frappe.form_dict.ref = "ABCD2345"; coin.remember_ref()
+			self.assertEqual(frappe.local.cookie_manager.set_cookie.call_args.args[:2], ("mp_ref", "ABCD2345"))
+		finally:
+			frappe.form_dict.pop("ref", None)
+			frappe.local.cookie_manager = old
+
+	def test_havola(self):
+		owner = make_sayt_mijozi(self.shop, "+998900000217")
+		url = coin.havola(owner)
+		self.assertIn("?ref=" + coin.ensure_kod(owner), url)
+		self.assertIn("/s/", url)
+
+
+class ReferalLoginCase(PhoneLoginCase):
+	"""login(): cookie'dagi kod bo'yicha egasiga coin; boshqa do'kon kodi cookie'da qoladi; xato kirishni buzmaydi."""
+
+	def setUp(self):
+		super().setUp()
+		shops = frappe.get_all("Shop", pluck="name", limit=2)
+		if not shops:
+			self.skipTest("Do'kon yo'q")
+		self.shop = shops[0]
+		self.other_shop = shops[1] if len(shops) > 1 else None
+		self._request = getattr(frappe.local, "request", None)
+
+	def tearDown(self):
+		frappe.local.request = self._request
+		super().tearDown()
+
+	def _login(self, phone, kod):
+		frappe.local.request = MagicMock(cookies={"mp_ref": kod} if kod else {})
+		out = phone_login.send_code(phone, captcha="ok")
+		return phone_login.login(phone, self.last_code(), out["rid"], shop=self.shop, oferta=True)
+
+	def test_login_credits_owner_from_cookie(self):
+		owner = make_sayt_mijozi(self.shop, "+998900000212")
+		kod = coin.ensure_kod(owner)
+		self._login("+998900000213", kod)
+		self.assertEqual(frappe.db.get_value("Sayt Mijozi", owner, "coin"), 5)
+		frappe.local.cookie_manager.delete_cookie.assert_any_call("mp_ref")
+
+	def test_login_keeps_cookie_of_other_shop(self):
+		if not self.other_shop:
+			self.skipTest("Ikkinchi do'kon yo'q")
+		owner = make_sayt_mijozi(self.other_shop, "+998900000218")
+		self._login("+998900000219", coin.ensure_kod(owner))
+		self.assertEqual(frappe.db.get_value("Sayt Mijozi", owner, "coin"), 0)
+		for c in frappe.local.cookie_manager.delete_cookie.call_args_list:
+			self.assertNotEqual(c.args[0], "mp_ref")
+
+	def test_login_drops_junk_cookie(self):
+		self._login("+998900000220", "ZZZZZZZZ")
+		frappe.local.cookie_manager.delete_cookie.assert_any_call("mp_ref")
+
+	def test_login_survives_referral_error(self):
+		with patch("marketplace.coin.referal", side_effect=Exception("boom")), patch("frappe.log_error"):
+			out = self._login("+998900000214", "ABCD2345")
+		self.assertIn("phone_masked", out)

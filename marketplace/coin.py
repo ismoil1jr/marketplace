@@ -2,7 +2,9 @@
 Hisob faqat harakat() orqali o'zgaradi (qator qulflanadi, tarixga yoziladi); admin qo'lda o'zgartirsa —
 SaytMijozi.on_update «Admin» qatorini yozadi."""
 
+import re
 import secrets
+from urllib.parse import quote
 
 import frappe
 from frappe import _
@@ -13,6 +15,8 @@ TURLAR = ("Referal", "Referal: oldin bor", "Xarid", "Qaytarildi", "Admin")
 EXTRA_KEYS = ("dost_telefon", "dost", "coin_buyurtma", "izoh")
 KOD_ALFAVIT = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 KOD_UZUNLIK = 8
+KOD_RE = re.compile(r"^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$")
+REF_COOKIE = "mp_ref"
 
 
 def harakat(sayt_mijozi, miqdor, turi, **extra):
@@ -66,3 +70,76 @@ def mask_phone(phone):
 	if len(d) != 12:
 		return phone or ""
 	return f"+{d[:3]} {d[3:5]} *** ** {d[10:]}"
+
+
+# ---------------- Referal ----------------
+
+
+def _digits(phone):
+	return "".join(c for c in (phone or "") if c.isdigit())
+
+
+def remember_ref():
+	"""Havoladagi ?ref=KOD to'g'ri bo'lsa — 30 kunga cookie'ga yozadi (kirishda hisoblanadi)."""
+	ref = frappe.form_dict.get("ref")
+	if isinstance(ref, str) and KOD_RE.match(ref):
+		frappe.local.cookie_manager.set_cookie(REF_COOKIE, ref, max_age=30 * 86400, httponly=True, samesite="Lax")
+
+
+def yangi_mijozmi(shop, phone):
+	"""Do'kon bu odamni hali tanimaydimi? Tanish: shu do'konda Sayt Mijozi bor yoki tasdiqlangan buyurtma bor
+	(buyurtmadagi telefon yoki Customer.mp_phone bo'yicha; oxirgi 9 raqam). Sayt Mijozi yaratilishidan OLDIN chaqiriladi."""
+	d9 = _digits(phone)[-9:]
+	if not d9:
+		return True
+	if frappe.db.sql(
+		"select 1 from `tabSayt Mijozi` where shop=%s and right(regexp_replace(phone, '[^0-9]', ''), 9)=%s limit 1",
+		(shop, d9),
+	):
+		return False
+	known = frappe.db.sql(
+		"""select 1 from `tabSales Order` so
+		left join `tabCustomer` c on c.name = so.customer
+		where so.shop=%s and so.docstatus=1
+		and (right(regexp_replace(ifnull(so.customer_phone, ''), '[^0-9]', ''), 9)=%s
+			or right(regexp_replace(ifnull(c.mp_phone, ''), '[^0-9]', ''), 9)=%s)
+		limit 1""",
+		(shop, d9, d9),
+	)
+	return not known
+
+
+def kod_dokoni(kod):
+	"""Kod egasining do'koni (kod yo'q/noto'g'ri bo'lsa — None)."""
+	if not kod or not KOD_RE.match(kod):
+		return None
+	return frappe.db.get_value("Sayt Mijozi", {"referal_kod": kod}, "shop") or None
+
+
+def referal(shop, phone, yangi, kod):
+	"""Do'st kod orqali kirdi: yangi bo'lsa egasiga +5, bazada bor bo'lsa +0 qator. Ledger qator nomi yoki None.
+	Ro'yxatdan o'tgan odam hech narsa olmaydi; o'zini taklif qilish va boshqa do'kon kodi e'tiborsiz; (ega, do'st) juftiga bitta qator."""
+	if not kod or not KOD_RE.match(kod):
+		return None
+	owner = frappe.db.get_value("Sayt Mijozi", {"referal_kod": kod}, ["name", "shop", "phone"], as_dict=True)
+	if not owner or owner.shop != shop or _digits(owner.phone)[-9:] == _digits(phone)[-9:]:
+		return None
+	# Egasi qatorini qulflaymiz, keyin juftlikni tekshiramiz — bir vaqtdagi ikki kirish ikki marta yozmasin
+	frappe.db.sql("select name from `tabSayt Mijozi` where name=%s for update", (owner.name,))
+	if frappe.db.exists(
+		"Coin Harakati",
+		{"sayt_mijozi": owner.name, "dost_telefon": phone, "turi": ["in", ["Referal", "Referal: oldin bor"]]},
+	):
+		return None
+	friend = frappe.db.get_value("Sayt Mijozi", {"shop": shop, "phone": phone})
+	if not yangi:
+		return harakat(owner.name, 0, "Referal: oldin bor", dost_telefon=phone, dost=friend)
+	row = harakat(owner.name, REFERAL_COIN, "Referal", dost_telefon=phone, dost=friend)
+	if friend:
+		frappe.db.set_value("Sayt Mijozi", friend, "taklif_qilgan", owner.name, update_modified=False)
+	return row
+
+
+def havola(sayt_mijozi):
+	shop = frappe.db.get_value("Sayt Mijozi", sayt_mijozi, "shop")
+	return f"{frappe.utils.get_url()}/s/{quote(shop)}?ref={ensure_kod(sayt_mijozi)}"

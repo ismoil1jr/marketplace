@@ -1,12 +1,13 @@
 import frappe
 from frappe.utils import flt
 
-from marketplace import customers, seo, sharh, storefront
+from marketplace import coin, customers, seo, sharh, storefront
 
 no_cache = 1
 
 
 def get_context(context):
+	coin.remember_ref()
 	shop = storefront.get_shop(frappe.form_dict.shop)
 	product = storefront.get_product(shop, frappe.form_dict.item)
 

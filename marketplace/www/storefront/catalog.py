@@ -1,11 +1,12 @@
 import frappe
 
-from marketplace import customers, seo, storefront
+from marketplace import coin, customers, seo, storefront
 
 no_cache = 1
 
 
 def get_context(context):
+	coin.remember_ref()
 	shop = storefront.get_shop(frappe.form_dict.shop)
 	catalog = storefront.get_catalog(shop)
 

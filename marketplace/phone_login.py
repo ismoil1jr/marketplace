@@ -23,7 +23,7 @@ from frappe.utils import add_to_date, cint, get_datetime, getdate, now_datetime,
 from frappe.utils.password import get_decrypted_password
 
 from marketplace import captcha as turnstile
-from marketplace import customers, otp, sms
+from marketplace import coin, customers, otp, sms
 
 LOGIN = "Kirish"
 PHONE_CHANGE = "Raqamni o'zgartirish"
@@ -231,8 +231,33 @@ def login(phone, code, rid, shop=None, oferta=False):
 		# Do'kon «Doimiy mijoz» anketasida ismini yozgan bo'lsa — o'sha ism, bo'lmasa keyin o'zi yozadi
 		customer = customers.get_or_create_customer(phone, "", "", shop=shop)
 	customers.start_session(customer, phone)
+	yangi = None
+	if shop:
+		try:
+			yangi = coin.yangi_mijozmi(shop, phone)
+		except Exception:
+			frappe.log_error(title="Referal")
 	_remember(shop, customer, phone, oferta=oferta)
+	_settle_referal(shop, phone, yangi)
 	return me(customer)
+
+
+def _settle_referal(shop, phone, yangi):
+	"""Cookie'dagi referal kodni hisoblaydi. Kirishni hech qachon buzmaydi. Cookie faqat kod yaroqsiz yoki
+	egasi shu do'konniki bo'lsa o'chadi — boshqa do'kon kodi ishlatilmay turaveradi."""
+	if not shop:
+		return
+	try:
+		kod = frappe.request.cookies.get(coin.REF_COOKIE) if frappe.request else None
+		if not kod:
+			return
+		egasi_dokoni = coin.kod_dokoni(kod)
+		if egasi_dokoni == shop and yangi is not None:
+			coin.referal(shop, phone, yangi, kod)
+		if egasi_dokoni is None or egasi_dokoni == shop:
+			frappe.local.cookie_manager.delete_cookie(coin.REF_COOKIE)
+	except Exception:
+		frappe.log_error(title="Referal")
 
 
 def me(customer):
