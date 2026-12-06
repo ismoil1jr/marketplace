@@ -20,6 +20,7 @@
 			<div class="sf-price">
 				<span class="sf-price__now">{% if p.price %}{{ fmt_sum(p.price) }}{% if p.price_from %}dan{% endif %}{% else %}Narxi tez kunda{% endif %}</span>
 				{% if p.old_price %}<s class="sf-price__old">{{ fmt_sum(p.old_price) }}</s>{% endif %}
+				{% if p.reviews %}<span class="sf-card__rating" aria-label="Reyting {{ p.rating }}, {{ p.reviews }} ta sharh"><svg aria-hidden="true"><use href="#i-star"/></svg>{{ p.rating }} <small>({{ p.reviews }})</small></span>{% endif %}
 			</div>
 			{% if p.in_stock and p.has_variants %}
 			<a class="sf-add" href="{{ base }}/p/{{ p.code }}" aria-label="Rang va o‘lchamni tanlash"><svg><use href="#i-plus"/></svg></a>
@@ -31,6 +32,61 @@
 		</div>
 	</div>
 </article>
+{% endautoescape %}{% endmacro %}
+
+{# Besh yulduz: n tasi to'la (ikonka #i-star; to'lasi --star rangida) #}
+{% macro stars(n, cls="") %}{% autoescape true %}<span class="sf-stars {{ cls }}" role="img" aria-label="{{ n }} / 5">{% for i in range(1, 6) %}<svg class="{{ 'is-on' if i <= n else '' }}" aria-hidden="true"><use href="#i-star"/></svg>{% endfor %}</span>{% endautoescape %}{% endmacro %}
+
+{# Bitta sharh kartasi. tpl=True: «Yana ko'rsatish» uchun bo'sh qolip (JS faqat textContent bilan to'ldiradi) #}
+{% macro review_card(r, tpl=False) %}{% autoescape true %}
+<article class="sf-rcard">
+	<header class="sf-rcard__head">
+		<span class="sf-rcard__ava" aria-hidden="true" data-sr-ava>{{ (r.ism or "M")[:1] | upper }}</span>
+		<div class="sf-rcard__who">
+			<b data-sr-name>{{ r.ism | e }}</b>
+			{{ stars(r.baho or 0) }}
+		</div>
+		<time class="sf-rcard__date" data-sr-date>{{ r.sana | e }}</time>
+	</header>
+	<p class="sf-rcard__text" data-sr-text{% if not r.matn %} hidden{% endif %}>{{ r.matn | e }}</p>
+	{% if r.javob or tpl %}
+	<div class="sf-rcard__reply" data-sr-reply{% if not r.javob %} hidden{% endif %}>
+		<small>Do‘kon javobi</small>
+		<p data-sr-reply-text>{{ r.javob | e }}</p>
+	</div>
+	{% endif %}
+</article>
+{% endautoescape %}{% endmacro %}
+
+{# Tovar sahifasidagi sharhlar: katta o'rtacha, 5→1 taqsimot, sharh kartalari, «Yana ko'rsatish» (storefront.js initProductReviews).
+   Sharhsiz tovarda hech narsa chiqmaydi. sharh — sharh.tovar_sharhlari() natijasi (matnlari oddiy, ekranlanmagan) #}
+{% macro review_block(sharh, item) %}{% autoescape true %}
+{% if sharh and sharh.soni %}
+<section class="sf-reviews" id="sharhlar" data-sharhlar data-item="{{ item }}" data-total="{{ sharh.soni }}">
+	<h2 class="sf-h2">Sharhlar <span class="sf-muted">{{ sharh.soni }}</span></h2>
+	<div class="sf-rsum">
+		<div class="sf-rsum__score">
+			<strong>{{ sharh.ortacha }}</strong>
+			{{ stars((sharh.ortacha + 0.5) | int) }}
+			<small>{{ sharh.soni }} ta sharh</small>
+		</div>
+		<ul class="sf-rbars" aria-label="Baholar taqsimoti">
+			{% for n in [5, 4, 3, 2, 1] %}
+			{% set c = sharh.taqsimot[n] or 0 %}
+			<li><span>{{ n }}</span><svg aria-hidden="true"><use href="#i-star"/></svg><i><b style="width: {{ (c * 100 / sharh.soni) | round(1) }}%"></b></i><em>{{ c }}</em></li>
+			{% endfor %}
+		</ul>
+	</div>
+	<div class="sf-rlist" data-sr-list>
+		{% for r in sharh.sharhlar %}{{ review_card(r) }}{% endfor %}
+	</div>
+	<template data-sr-tpl>{{ review_card({"ism": "", "sana": "", "baho": 0, "matn": "", "javob": ""}, true) }}</template>
+	<p class="sf-rerr" data-sr-err role="alert" hidden></p>
+	{% if sharh.soni > (sharh.sharhlar | length) %}
+	<button class="sf-btn sf-rmore" type="button" data-sr-more>Yana ko‘rsatish</button>
+	{% endif %}
+</section>
+{% endif %}
 {% endautoescape %}{% endmacro %}
 
 {% macro shop_avatar(shop, cls="") %}{% autoescape true %}

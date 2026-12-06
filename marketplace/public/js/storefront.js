@@ -1569,6 +1569,53 @@
 		});
 	}
 
+	// ---------- Tovar sahifasidagi sharhlar: «Yana ko'rsatish» ----------
+	// Belgilash: macros.html review_block(). Kartalar faqat <template> nusxasi + textContent bilan to'ldiriladi (innerHTML yo'q) —
+	// sharh matnidagi <b>...</b> kabi belgilar sahifaga tag bo'lib tushmaydi.
+	function initProductReviews() {
+		const root = $("[data-sharhlar]");
+		if (!root) return;
+		const list = $("[data-sr-list]", root);
+		const tpl = $("[data-sr-tpl]", root);
+		const more = $("[data-sr-more]", root);
+		const err = $("[data-sr-err]", root);
+		if (!more || !tpl) return;
+		const total = Number(root.dataset.total) || 0;
+
+		const card = (r) => {
+			const node = tpl.content.firstElementChild.cloneNode(true);
+			const ism = r.ism || "";
+			$("[data-sr-name]", node).textContent = ism;
+			$("[data-sr-ava]", node).textContent = (ism.trim()[0] || "M").toUpperCase();
+			$("[data-sr-date]", node).textContent = r.sana || "";
+			$$(".sf-stars svg", node).forEach((s, i) => s.classList.toggle("is-on", i < (r.baho || 0)));
+			const text = $("[data-sr-text]", node);
+			text.textContent = r.matn || "";
+			text.hidden = !r.matn;
+			const reply = $("[data-sr-reply]", node);
+			$("[data-sr-reply-text]", reply).textContent = r.javob || "";
+			reply.hidden = !r.javob;
+			return node;
+		};
+
+		more.addEventListener("click", async () => {
+			more.disabled = true;
+			err.hidden = true;
+			try {
+				const q = `sharhlar?shop=${encodeURIComponent(SF.shop)}&item=${encodeURIComponent(root.dataset.item)}&start=${list.children.length}`;
+				const res = await api(q, null, "GET");
+				const rows = (res && res.sharhlar) || [];
+				rows.forEach((r) => list.appendChild(card(r)));
+				if (!rows.length || list.children.length >= total) more.hidden = true;
+			} catch (e) {
+				err.textContent = "Sharhlarni yuklab bo‘lmadi. Qayta urinib ko‘ring.";
+				err.hidden = false;
+			} finally {
+				more.disabled = false;
+			}
+		});
+	}
+
 	// ---------- Buyurtmalarni baholash (www/storefront/baholash.html) ----------
 	// Mijoz matni (matn, javob) FAQAT textContent bilan yoziladi — hech qachon innerHTML emas (XSS).
 	function initReviews() {
@@ -1842,6 +1889,7 @@
 	initProfile();
 	initTabs();
 	initReviews();
+	initProductReviews();
 	initPayment();
 	initAddressEdit();
 

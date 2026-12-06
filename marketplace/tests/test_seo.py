@@ -59,6 +59,24 @@ class TestSeoHelpers(UnitTestCase):
 		self.assertNotIn("offers", d)
 		self.assertNotIn("image", d)
 
+	def test_product_schema_has_aggregate_rating(self):
+		shop = frappe._dict(name="Pandoo", shop_name="Pandoo")
+		product = frappe._dict(code="X", name="X", price=1000, images=[], thumb=None, description="", group=None,
+			in_stock=True, coming_soon=0, no_price=False)
+		s = {"ortacha": 4.5, "soni": 2, "sharhlar": [{"ism": "Ali V.", "sana": "05.12.2026", "baho": 5, "matn": "Zo‘r", "javob": ""}]}
+		ld = seo.product_schema(shop, product, BASE + "/s/Pandoo/p/X", sharh=s)
+		self.assertEqual(ld["aggregateRating"], {"@type": "AggregateRating", "ratingValue": 4.5, "reviewCount": 2, "bestRating": 5, "worstRating": 1})
+		self.assertEqual(ld["review"][0]["reviewRating"]["ratingValue"], 5)
+		self.assertEqual(ld["review"][0]["author"], {"@type": "Person", "name": "Ali V."})
+
+	def test_product_schema_without_reviews_has_no_rating(self):
+		shop = frappe._dict(name="S", shop_name="S")
+		product = frappe._dict(code="X", name="X", price=0, images=[], thumb=None, description="", group=None,
+			in_stock=False, coming_soon=0, no_price=True)
+		ld = seo.product_schema(shop, product, BASE + "/s/S/p/X", sharh={"soni": 0})
+		self.assertNotIn("aggregateRating", ld)
+		self.assertNotIn("review", ld)
+
 	def test_shop_schema_links_socials(self):
 		shop = frappe._dict(name="Pandoo", shop_name="Pandoo", tagline="Bolalar kitoblari", logo="/files/l.png",
 			cover_image=None, phone=None, city="Toshkent",

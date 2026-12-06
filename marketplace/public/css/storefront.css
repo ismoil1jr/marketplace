@@ -398,6 +398,49 @@ html.sf-noscroll, html.sf-noscroll body { overflow: hidden; }
 .sf-about__title { display: none; }
 .sf-sheet:has(+ .sf-about), .sf-product:has(+ .sf-related) .sf-sheet:has(+ .sf-about) { padding-bottom: 0; }
 .sf-product:has(+ .sf-related) .sf-about { padding-bottom: 28px; }
+/* Sharhlar .sf-product ichida, Tavsifdan keyin: pastki bo'sh joyni oxirgi blok oladi (savat paneli ustiga chiqmasin) */
+.sf-sheet:has(+ .sf-reviews), .sf-product:has(+ .sf-related) .sf-sheet:has(+ .sf-reviews) { padding-bottom: 0; }
+.sf-product:has(.sf-reviews) .sf-about, .sf-product:has(+ .sf-related):has(.sf-reviews) .sf-about { padding-bottom: 0; }
+.sf-product:has(+ .sf-related) .sf-reviews { padding-bottom: 28px; }
+
+/* ---------- Sharhlar (Uzum kabi: katta o'rtacha, taqsimot, kartalar) ---------- */
+.sf-stars { display: inline-flex; gap: 2px; vertical-align: middle; }
+.sf-stars svg { width: 16px; height: 16px; color: #D6D3CB; }
+.sf-stars svg.is-on { color: var(--star); }
+.sf-rating { display: inline-flex; align-items: center; gap: 8px; margin: 2px 0 10px; font-size: 14px; color: var(--muted); }
+.sf-rating b { color: var(--ink); font-weight: 600; }
+.sf-rating:hover span { text-decoration: underline; }
+.sf-reviews { padding: 24px var(--gutter) calc(var(--buy-h, 150px) + 24px); background: var(--bg); scroll-margin-top: 90px; }
+.sf-reviews .sf-h2 { margin: 0 0 14px; }
+.sf-rsum { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 20px; padding: 18px 16px; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); }
+.sf-rsum__score { display: grid; justify-items: center; gap: 6px; min-width: 96px; }
+.sf-rsum__score strong { font-size: 44px; line-height: 1; letter-spacing: -.03em; }
+.sf-rsum__score .sf-stars svg { width: 15px; height: 15px; }
+.sf-rsum__score small { color: var(--muted); font-size: 13px; }
+.sf-rbars { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.sf-rbars li { display: grid; grid-template-columns: 10px 14px minmax(0, 1fr) 28px; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.sf-rbars span { text-align: right; color: var(--ink); font-weight: 500; }
+.sf-rbars svg { width: 13px; height: 13px; color: var(--star); }
+.sf-rbars i { display: block; height: 6px; border-radius: 3px; background: var(--tile); overflow: hidden; }
+.sf-rbars b { display: block; height: 100%; border-radius: 3px; background: var(--star); }
+.sf-rbars em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
+.sf-rlist { display: grid; gap: 10px; margin-top: 12px; }
+.sf-rcard { display: grid; gap: 10px; padding: 16px; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); }
+.sf-rcard__head { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.sf-rcard__ava { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--tile); color: var(--brand); font-weight: 700; }
+.sf-rcard__who { display: grid; gap: 4px; min-width: 0; }
+.sf-rcard__who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sf-rcard__date { align-self: start; color: var(--muted); font-size: 13px; }
+.sf-rcard__text { margin: 0; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+.sf-rcard__text[hidden], .sf-rcard__reply[hidden], .sf-rerr[hidden] { display: none; }
+.sf-rcard__reply { display: grid; gap: 4px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--bg); border-left: 3px solid var(--brand); }
+.sf-rcard__reply small { color: var(--brand); font-weight: 600; font-size: 13px; }
+.sf-rcard__reply p { margin: 0; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+.sf-rmore { width: 100%; height: 48px; margin-top: 12px; }
+.sf-rerr { margin: 10px 0 0; color: var(--sale); font-size: 14px; }
+.sf-card__rating { display: inline-flex; align-items: center; gap: 3px; margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--ink); }
+.sf-card__rating svg { width: 13px; height: 13px; color: var(--star); }
+.sf-card__rating small { color: var(--muted); font-size: 12px; font-weight: 400; }
 .sf-delivery { display: flex; align-items: center; gap: 10px; margin: 18px 0 0; font-size: 14px; }
 .sf-sheet__shop { display: none; }
 
@@ -562,7 +605,7 @@ html.sf-noscroll, html.sf-noscroll body { overflow: hidden; }
 
 	/* Mahsulot sahifasi: rasm chapda, ma'lumot o'ngda */
 	.sf-product { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; max-width: 1180px; margin: 0 auto; padding: 24px var(--gutter); }
-	.sf-product { grid-template-areas: "gallery sheet" "about sheet"; grid-template-rows: auto 1fr; align-items: start; }
+	.sf-product { grid-template-areas: "gallery sheet" "about sheet" "reviews sheet"; grid-template-rows: auto auto 1fr; column-gap: 32px; row-gap: 0; align-items: start; }
 	.sf-gallery { grid-area: gallery; flex-direction: row; gap: 12px; align-self: start; background: none; }
 	.sf-gallery__main { flex: 1; min-width: 0; border-radius: 24px; overflow: hidden; background: #fff; }
 	.sf-gallery__track { aspect-ratio: 1 / 1; }
@@ -587,7 +630,10 @@ html.sf-noscroll, html.sf-noscroll body { overflow: hidden; }
 	.sf-dots { bottom: 16px; }
 	.sf-sheet { grid-area: sheet; align-self: start; position: sticky; top: 104px; margin: 0; padding: 8px 0 0; border-radius: 0; background: none; } /* tepadagi panel ostida */
 	.sf-about, .sf-product:has(+ .sf-related) .sf-about { grid-area: about; padding: 0; background: none; }
-	.sf-about .sf-about__title { display: block; margin: 8px 0 0; }
+	.sf-about { margin-top: 40px; }
+	.sf-about .sf-about__title { display: block; margin: 0; }
+	.sf-reviews, .sf-product:has(+ .sf-related) .sf-reviews { grid-area: reviews; margin-top: 40px; padding: 0; background: none; }
+	.sf-product:has(.sf-reviews) .sf-about, .sf-product:has(+ .sf-related):has(.sf-reviews) .sf-about { padding: 0; }
 	.sf-about .sf-desc { margin-top: 10px; }
 	.sf-sheet h1 { font-size: 30px; }
 	.sf-buy { position: static; margin-top: 28px; padding: 0; background: none; border: 0; }

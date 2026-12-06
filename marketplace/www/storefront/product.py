@@ -1,7 +1,7 @@
 import frappe
 from frappe.utils import flt
 
-from marketplace import customers, seo, storefront
+from marketplace import customers, seo, sharh, storefront
 
 no_cache = 1
 
@@ -14,6 +14,7 @@ def get_context(context):
 	context.base = f"/s/{shop.name}"
 	context.product = product
 	context.related = storefront.get_related(shop, product)
+	context.sharh = sharh.tovar_sharhlari(shop.name, product.code)
 	context.customer = customers.current_customer()  # tepadagi panel: «Buyurtmalarim» yoki «Kirish»
 	# JS savat paneli uchun: shu mahsulot va pastdagi o'xshashlari (kartadagi "+" tugmasi)
 	context.catalog_json = {
@@ -32,7 +33,7 @@ def get_context(context):
 		product.description or shop.tagline,
 	)
 	context.ld_json = seo.jsonld(
-		seo.product_schema(shop, product, url),
+		seo.product_schema(shop, product, url, sharh=context.sharh),
 		seo.breadcrumbs(
 			("magazinlar.uz", seo.abs_url("/")), (shop.shop_name, seo.shop_url(shop.name)), (product.name, url)
 		),

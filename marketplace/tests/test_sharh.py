@@ -5,7 +5,7 @@ from frappe.tests import UnitTestCase
 
 from frappe.utils import now_datetime
 
-from marketplace import permissions, sharh
+from marketplace import permissions, sharh, storefront
 
 
 class SharhCase(UnitTestCase):
@@ -205,6 +205,46 @@ class SharhCase(UnitTestCase):
 			self.assertNotIn(raw, out)
 		self.assertIn("&lt;script&gt;x&lt;/script&gt;", out)
 		self.assertIn("&lt;b&gt;j&lt;/b&gt;", out)
+
+	def test_review_block_escapes_html(self):
+		s = {"ortacha": 5.0, "soni": 1, "taqsimot": {5: 1, 4: 0, 3: 0, 2: 0, 1: 0},
+			"sharhlar": [{"ism": "A", "sana": "01.01.2026", "baho": 5, "matn": "<script>x</script>", "javob": "<b>j</b>"}]}
+		html = frappe.render_template(
+			'{% from "marketplace/templates/storefront/macros.html" import review_block %}{{ review_block(s, "ITEM") }}', {"s": s}
+		)
+		self.assertIn('id="sharhlar"', html)
+		self.assertNotIn("<script>", html)
+		self.assertIn("&lt;script&gt;", html)
+		self.assertNotIn("<b>j</b>", html)
+
+	def test_review_block_empty_renders_nothing(self):
+		s = {"ortacha": 0.0, "soni": 0, "taqsimot": {5: 0, 4: 0, 3: 0, 2: 0, 1: 0}, "sharhlar": []}
+		html = frappe.render_template(
+			'{% from "marketplace/templates/storefront/macros.html" import review_block %}{{ review_block(s, "ITEM") }}', {"s": s}
+		)
+		self.assertNotIn('id="sharhlar"', html)
+
+	def test_catalog_cards_carry_rating(self):
+		# katalogda haqiqiy (narxli) tovari bor do'kon kerak
+		for shop_name in frappe.get_all("Shop", pluck="name"):
+			shop = frappe.get_doc("Shop", shop_name)
+			frappe.cache.delete_value(storefront._cache_key(shop_name))
+			cards = storefront.get_catalog(shop)["items"]
+			if len(cards) > 1:
+				break
+		else:
+			self.skipTest("Katalogda tovari bor do'kon yo'q")
+		try:
+			for c in cards:
+				self.assertEqual((c["rating"], c["reviews"]), (0.0, 0))
+			item = cards[0]["code"]
+			make_review(shop.name, self.customer, item, baho=4)
+			frappe.cache.delete_value(storefront._cache_key(shop.name))
+			by_code = {p["code"]: p for p in storefront.get_catalog(shop)["items"]}
+			self.assertEqual((by_code[item]["rating"], by_code[item]["reviews"]), (4.0, 1))
+			self.assertEqual((by_code[cards[1]["code"]]["rating"], by_code[cards[1]["code"]]["reviews"]), (0.0, 0))
+		finally:
+			frappe.cache.delete_value(storefront._cache_key(shop.name))
 
 
 def make_items(shop, n):

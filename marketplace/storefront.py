@@ -173,6 +173,9 @@ def _build_catalog(shop):
 	stock.update(_get_variant_stock([i.name for i in items if i.has_variants], shop.warehouse))
 	thumbs = _get_thumbnails(codes)
 	gallery = _get_gallery(codes)
+	from marketplace import sharh
+
+	ratings = sharh.reytinglar(shop.name)
 
 	result = []
 	for i in items:
@@ -201,6 +204,9 @@ def _build_catalog(shop):
 				"created": str(i.creation),
 				"is_new": False,
 				"spec": i.spec_line,
+				# Kartadagi ★ — faqat chop etilgan sharhlardan; sharhsiz tovarda 0.0 / 0
+				"rating": ratings.get(i.name, (0.0, 0))[0],
+				"reviews": ratings.get(i.name, (0.0, 0))[1],
 				**_wholesale(i, price),
 			}
 		)
@@ -624,7 +630,7 @@ def _build_auto_cart(shop):
 
 def _cache_key(shop_name):
 	# Tuzilma o'zgarsa versiyani oshiring: eski kesh avtomatik e'tiborsiz qoladi
-	return f"marketplace:catalog:v5:{shop_name}"
+	return f"marketplace:catalog:v6:{shop_name}"
 
 
 def _selling_price_list():

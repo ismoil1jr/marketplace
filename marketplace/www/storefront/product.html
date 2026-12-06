@@ -1,6 +1,6 @@
 {% extends "marketplace/templates/storefront/base.html" %}
 
-{% from "marketplace/templates/storefront/macros.html" import product_card, shop_top %}
+{% from "marketplace/templates/storefront/macros.html" import product_card, shop_top, review_block, stars %}
 
 {% block title %}{% autoescape true %}{{ product.name }} — {{ shop.shop_name }}{% endautoescape %}{% endblock %}
 {% block body_class %}page-product layout-{{ shop.layout }}{% endblock %}
@@ -55,6 +55,9 @@
 
 	<section class="sf-sheet">
 		<h1>{{ product.name }}</h1>
+		{% if sharh and sharh.soni %}
+		<a class="sf-rating" href="#sharhlar">{{ stars((sharh.ortacha + 0.5) | int) }}<span><b>{{ sharh.ortacha }}</b> · {{ sharh.soni }} ta sharh</span></a>
+		{% endif %}
 		<div class="sf-sheet__price">
 			<strong data-price-now="{{ product.price }}">{% if product.price %}{{ fmt_sum(product.price) }}{% if product.price_from %}dan{% endif %}{% else %}Narxi tez kunda{% endif %}</strong>
 			{% if product.old_price %}<s data-price-old="{{ product.list_price }}">{{ fmt_sum(product.old_price) }}</s><span class="sf-badge sf-badge--inline" data-price-badge>−{{ product.discount }}%</span>{% endif %}
@@ -115,6 +118,9 @@
 		<div class="sf-desc">{{ product.description }}</div>
 	</section>
 	{% endif %}
+
+	{# Sharhlar .sf-product ichida (grid-area reviews): noutbukda chapda Tavsif tagida, buy-box yonida; telefonda Tavsifdan keyin #}
+	{{ review_block(sharh, product.code) }}
 </div>
 
 {% if related %}

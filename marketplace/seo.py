@@ -84,7 +84,7 @@ def shop_schema(shop, url, products=()):
 	})
 
 
-def product_schema(shop, product, url):
+def product_schema(shop, product, url, sharh=None):
 	"""Mahsulot: nomi, rasmlari, narxi (UZS) va bor-yo'qligi — Google rasm/narx bilan ko'rsatishi mumkin."""
 	data = {
 		"@type": "Product",
@@ -110,6 +110,24 @@ def product_schema(shop, product, url):
 			"itemCondition": "https://schema.org/NewCondition",
 			"seller": {"@type": "Organization", "name": shop.shop_name, "url": shop_url(shop.name)},
 		}
+	if sharh and sharh.get("soni"):
+		# Google yulduzchali natija: faqat haqiqiy, chop etilgan sharhlar
+		data["aggregateRating"] = {
+			"@type": "AggregateRating",
+			"ratingValue": sharh["ortacha"],
+			"reviewCount": sharh["soni"],
+			"bestRating": 5,
+			"worstRating": 1,
+		}
+		data["review"] = [
+			{
+				"@type": "Review",
+				"author": {"@type": "Person", "name": r["ism"]},
+				"reviewBody": r["matn"] or None,
+				"reviewRating": {"@type": "Rating", "ratingValue": r["baho"], "bestRating": 5, "worstRating": 1},
+			}
+			for r in (sharh.get("sharhlar") or [])[:5]
+		]
 	return _clean(data)
 
 
