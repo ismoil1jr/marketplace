@@ -9,7 +9,7 @@ import frappe
 from frappe.rate_limiter import rate_limit
 from frappe.utils import cint
 
-from marketplace import customers, orders, phone_login, storefront, tg_login
+from marketplace import customers, orders, phone_login, sharh, storefront, tg_login
 
 
 @frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
@@ -133,6 +133,24 @@ def receipt_pdf(order):
 	frappe.local.response.filename = filename
 	frappe.local.response.filecontent = content
 	frappe.local.response.type = "download"
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=20, seconds=600)
+def sharh_yozish(shop, item, baho, matn=""):
+	return sharh.yozish(_require_customer().customer, storefront.get_shop(shop).name, item, baho, matn)
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=20, seconds=600)
+def sharh_tahrirlash(shop, name, baho, matn=""):
+	return sharh.tahrirlash(_require_customer().customer, storefront.get_shop(shop).name, name, baho, matn)
+
+
+@frappe.whitelist(allow_guest=True, methods=["GET"])
+@rate_limit(limit=120, seconds=60)
+def sharhlar(shop, item, start=0):
+	return sharh.tovar_sharhlari(storefront.get_shop(shop).name, item, cint(start))
 
 
 def _require_customer():

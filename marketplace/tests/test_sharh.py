@@ -3,7 +3,9 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import UnitTestCase
 
-from marketplace import permissions
+from frappe.utils import now_datetime
+
+from marketplace import permissions, sharh
 
 
 class SharhCase(UnitTestCase):
@@ -14,8 +16,10 @@ class SharhCase(UnitTestCase):
 		if not shops:
 			self.skipTest("Do'kon yo'q")
 		self.shop = shops[0]
-		self.item = frappe.db.get_value("Item", {"shop": self.shop}, "name") or make_item(self.shop)
+		self.item, self.item2, self.item3 = make_items(self.shop, 3)
 		self.customer = make_customer("Sharh sinov mijozi")
+		self.other_customer = make_customer("Sharh boshqa mijoz")
+		self.third_customer = make_customer("Sharh uchinchi mijoz")
 
 	def tearDown(self):
 		frappe.db.rollback()
@@ -86,9 +90,127 @@ class SharhCase(UnitTestCase):
 			self.assertIn(frappe.db.escape(self.shop), permissions.tovar_sharhi_query("x@y.uz"))
 
 
-def make_review(shop, customer, item, baho=5, matn="Yaxshi tovar"):
+	def test_baholanmagan_lists_delivered_items_only(self):
+		delivered_order(self.shop, self.customer, self.item)
+		delivered_order(self.shop, self.customer, self.item)  # ikkinchi marta
+		delivered_order(self.shop, self.customer, self.item2, mp_delivered_at=None, per_delivered=0)
+		delivered_order(self.shop, self.customer, self.item3, payment_status="Bekor")
+		self.assertEqual([r["item"] for r in sharh.baholanmagan(self.customer, self.shop)], [self.item])
+		sharh.yozish(self.customer, self.shop, self.item, 5, "Zo‘r")
+		self.assertEqual(sharh.baholanmagan(self.customer, self.shop), [])
+
+	def test_yozish_rejects_not_bought_item(self):
+		with self.assertRaises(frappe.ValidationError):
+			sharh.yozish(self.customer, self.shop, self.item2, 5, "x")
+
+	def test_one_review_per_item(self):
+		delivered_order(self.shop, self.customer, self.item)
+		delivered_order(self.shop, self.customer, self.item)
+		sharh.yozish(self.customer, self.shop, self.item, 5, "a")
+		with self.assertRaises(frappe.ValidationError):
+			sharh.yozish(self.customer, self.shop, self.item, 4, "b")
+
+	def test_tahrirlash_two_times_then_blocked(self):
+		delivered_order(self.shop, self.customer, self.item)
+		name = sharh.yozish(self.customer, self.shop, self.item, 3, "a")
+		self.assertEqual(sharh.tahrirlash(self.customer, self.shop, name, 4, "b"), 1)
+		self.assertEqual(sharh.tahrirlash(self.customer, self.shop, name, 5, "c"), 0)
+		with self.assertRaises(frappe.ValidationError):
+			sharh.tahrirlash(self.customer, self.shop, name, 5, "d")
+		self.assertEqual(frappe.db.get_value("Tovar Sharhi", name, ["baho", "matn"]), (5, "c"))
+
+	def test_tahrirlash_foreign_review_forbidden(self):
+		delivered_order(self.shop, self.customer, self.item)
+		name = sharh.yozish(self.customer, self.shop, self.item, 3, "a")
+		with self.assertRaises(frappe.PermissionError):
+			sharh.tahrirlash(self.other_customer, self.shop, name, 1, "x")
+
+	def test_tovar_sharhlari_average_and_hidden(self):
+		make_review(self.shop, self.customer, self.item, baho=5)
+		make_review(self.shop, self.other_customer, self.item, baho=4)
+		make_review(self.shop, self.third_customer, self.item, baho=1, holat="Yashirilgan")
+		r = sharh.tovar_sharhlari(self.shop, self.item)
+		self.assertEqual((r["ortacha"], r["soni"], r["taqsimot"][5], r["taqsimot"][1]), (4.5, 2, 1, 0))
+		self.assertEqual(sharh.reytinglar(self.shop)[self.item], (4.5, 2))
+
+	def test_new_review_notifies_shop(self):
+		delivered_order(self.shop, self.customer, self.item)
+		with patch("frappe.enqueue") as enq:
+			name = sharh.yozish(self.customer, self.shop, self.item, 4, "Yaxshi")
+		self.assertEqual(enq.call_args.kwargs["name"], name)
+		with patch("marketplace.telegram_bot.send_to_shop") as send:
+			sharh.xabar(name)
+		self.assertEqual(send.call_args.args[0], self.shop)
+		self.assertIn("Yaxshi", send.call_args.args[1])
+
+	def test_qisqa_ism(self):
+		self.assertEqual(
+			[sharh.qisqa_ism(x) for x in ("Ismoil Erkinov", "Ismoil", "", None)],
+			["Ismoil E.", "Ismoil", "Mijoz", "Mijoz"],
+		)
+
+
+def make_items(shop, n):
+	codes = frappe.get_all("Item", filters={"shop": shop, "is_published": 1}, pluck="name", limit=n)
+	for i in range(len(codes), n):
+		doc = frappe.get_doc(
+			{
+				"doctype": "Item",
+				"item_code": f"SHARH-SINOV-{i}",
+				"item_name": f"Sharh sinov tovari {i}",
+				"item_group": frappe.db.get_value("Item Group", {"is_group": 0}, "name"),
+				"stock_uom": frappe.db.get_value("UOM", {}, "name"),
+				"shop": shop,
+				"is_published": 1,
+			}
+		)
+		doc.db_insert()
+		codes.append(doc.name)
+	return codes
+
+
+def delivered_order(shop, customer, item, **so):
+	"""Yetkazilgan buyurtma — ERPNext tekshiruvisiz (db_insert); tearDown'da rollback."""
+	vals = {
+		"doctype": "Sales Order",
+		"name": frappe.generate_hash(length=10),
+		"customer": customer,
+		"shop": shop,
+		"docstatus": 1,
+		"mp_delivered_at": now_datetime(),
+		"payment_status": "To'langan",
+		"transaction_date": frappe.utils.today(),
+		"creation": now_datetime(),
+		"modified": now_datetime(),
+		"owner": "Administrator",
+		"modified_by": "Administrator",
+	}
+	vals.update(so)
+	order = frappe.get_doc(vals)
+	order.db_insert()
+	frappe.get_doc(
+		{
+			"doctype": "Sales Order Item",
+			"name": frappe.generate_hash(length=10),
+			"parent": order.name,
+			"parenttype": "Sales Order",
+			"parentfield": "items",
+			"idx": 1,
+			"item_code": item,
+			"item_name": frappe.db.get_value("Item", item, "item_name"),
+			"creation": now_datetime(),
+			"modified": now_datetime(),
+			"owner": "Administrator",
+			"modified_by": "Administrator",
+		}
+	).db_insert()
+	return order.name
+
+
+def make_review(shop, customer, item, baho=5, matn="Yaxshi tovar", holat="Chop etilgan"):
 	return frappe.get_doc(
 		{
+			"holat": holat,
 			"doctype": "Tovar Sharhi",
 			"shop": shop,
 			"item": item,
@@ -114,19 +236,3 @@ def make_customer(name):
 		.insert(ignore_permissions=True)
 		.name
 	)
-
-
-def make_item(shop):
-	"""Do'konda tovar bo'lmasa — minimal qator (tearDown'da rollback)."""
-	doc = frappe.get_doc(
-		{
-			"doctype": "Item",
-			"item_code": "SHARH-SINOV",
-			"item_name": "Sharh sinov tovari",
-			"item_group": frappe.db.get_value("Item Group", {"is_group": 0}, "name"),
-			"stock_uom": frappe.db.get_value("UOM", {}, "name"),
-			"shop": shop,
-		}
-	)
-	doc.db_insert()
-	return doc.name
