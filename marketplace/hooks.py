@@ -132,6 +132,7 @@ jinja = {
 website_route_rules = [
 	{"from_route": "/s/<shop>", "to_route": "storefront/catalog"},
 	{"from_route": "/s/<shop>/p/<item>", "to_route": "storefront/product"},
+	{"from_route": "/s/<shop>/sharhlar/<item>", "to_route": "storefront/sharhlar"},
 	{"from_route": "/s/<shop>/savat", "to_route": "storefront/cart"},
 	{"from_route": "/s/<shop>/buyurtma/<order>", "to_route": "storefront/order"},
 	{"from_route": "/s/<shop>/buyurtmalarim", "to_route": "storefront/orders"},
