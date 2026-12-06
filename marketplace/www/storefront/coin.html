@@ -16,6 +16,19 @@
 		<section class="pf-content">
 			<h1 class="pf-title pf-desk">Coin</h1>
 
+			{# Bir martalik tushuntirish: ✕ bosilsa shu brauzerda boshqa chiqmaydi (localStorage mp_coin_intro_<do'kon>). Karta ortidagi skript
+			   chizishdan oldin yopilganini o'qib olib tashlaydi — qaytgan mijozda sakrash bo'lmaydi #}
+			<section class="cn-intro" id="cn-intro" data-key="mp_coin_intro_{{ shop.name | e }}" aria-labelledby="cn-intro-t">
+				<h2 id="cn-intro-t">Coin qanday ishlaydi?</h2>
+				<ol class="cn-steps">
+					<li><span>1</span>Havolani do‘stingizga yuboring</li>
+					<li><span>2</span>Do‘stingiz shu do‘konda ro‘yxatdan o‘tadi</li>
+					<li><span>3</span><i>Siz <b>+{{ referal_coin }} coin</b> olasiz</i></li>
+				</ol>
+				<button type="button" class="cn-intro__x" data-coin-intro-close aria-label="Yopish"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+			</section>
+			<script>try{var c=document.currentScript.previousElementSibling;if(localStorage.getItem(c.dataset.key)==="1")c.remove()}catch(e){}</script>
+
 			<div class="cn-hero">
 				<div class="cn-hero__main">
 					<span class="cn-hero__label">Sizning balansingiz</span>
@@ -38,15 +51,6 @@
 					<button type="button" class="gl-btn cn-btn-join" data-coin-join><span>Havolamni olish</span></button>
 					<p class="gl-err cn-err" role="alert" data-coin-join-err hidden></p>
 					{% endif %}
-					{# Telefonda yig'ilgan («Qanday ishlaydi?»), noutbukda doim ochiq (storefront.js initCoin) #}
-					<details class="cn-how" data-coin-how>
-						<summary>Qanday ishlaydi?</summary>
-						<ol class="cn-steps">
-							<li><span>1</span>Havolani do‘stingizga yuboring</li>
-							<li><span>2</span>Do‘stingiz shu do‘konda ro‘yxatdan o‘tadi</li>
-							<li><span>3</span><i>Siz <b>+{{ referal_coin }} coin</b> olasiz</i></li>
-						</ol>
-					</details>
 				</div>
 			</div>
 

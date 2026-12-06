@@ -66,6 +66,19 @@ class CoinSahifaCase(UnitTestCase):
 		self.assertIn("Oldin ro‘yxatdan o‘tgan", old)
 		self.assertIn("+0", old)
 
+	def test_intro_card_outside_hero_with_close(self):
+		html = (APP / "www/storefront/coin.html").read_text()
+		intro, hero = html.index('class="cn-intro"'), html.index('class="cn-hero"')
+		self.assertLess(intro, hero)
+		hero_html = html[hero : html.index('class="pf-tabs"')]
+		self.assertNotIn("cn-steps", hero_html)
+		self.assertNotIn("<details", hero_html)
+		block = html[intro:hero]
+		self.assertIn("Coin qanday ishlaydi?", block)
+		self.assertIn('aria-label="Yopish"', block)
+		self.assertIn("data-coin-intro-close", block)
+		self.assertEqual(block.count("<li>"), 3)
+
 	def test_coin_copy_uses_typographic_apostrophe(self):
 		"""coin sahifasi va coin makrolarida to'g'ri apostrof (') yo'q: o'zbekcha so'z ichida faqat ‘ (U+2018)."""
 		html = (APP / "www/storefront/coin.html").read_text()

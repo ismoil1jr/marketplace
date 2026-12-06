@@ -55,15 +55,27 @@ try:
             labels = pg.locator(".cn-stat span").all_inner_texts()
             assert labels == ["Taklif qilganlar", "Yangi mijozlar", "Topilgan coin"], labels
             assert all(pg.locator(".cn-stat").nth(i).is_visible() for i in range(3))
-            how_open = pg.evaluate("document.querySelector('[data-coin-how]').open")
-            assert how_open is (not mob), (w, how_open)
+            # tushuntirish kartasi: birinchi kirishda hero ustida, ✕ bilan yopiladi, qayta kirganda umuman chiqmaydi
+            assert pg.locator("#cn-intro").is_visible() and pg.locator("#cn-intro .cn-steps li").count() == 3
+            assert pg.evaluate("document.querySelector('#cn-intro').getBoundingClientRect().bottom <= document.querySelector('.cn-hero').getBoundingClientRect().top")
+            assert pg.evaluate("document.querySelector('.cn-hero .cn-steps, .cn-hero details') === null")
+            box = pg.locator("[data-coin-intro-close]").bounding_box(); assert box["width"] >= 44 and box["height"] >= 44, box
+            assert pg.locator("[data-coin-intro-close]").get_attribute("aria-label") == "Yopish"
+            assert pg.evaluate(OVERFLOW), f"{w}: intro bilan aylanish"
+            if w in (390, 1440):
+                (SHOT.parent / "t3b").mkdir(exist_ok=True); pg.screenshot(path=str(SHOT.parent / "t3b" / f"coin_{w}_intro.png"))
+            pg.locator("[data-coin-intro-close]").click(); pg.wait_for_selector("#cn-intro", state="detached", timeout=3000)
+            if w in (390, 1440):
+                pg.screenshot(path=str(SHOT.parent / "t3b" / f"coin_{w}_after_close.png"))
+            assert pg.evaluate("localStorage.getItem('mp_coin_intro_' + SF.shop)") == "1"
+            pg.reload(wait_until="commit"); pg.wait_for_selector(".cn-hero")
+            assert pg.locator("#cn-intro").count() == 0, "yopilgan karta qayta chiqdi"
+            pg.wait_for_selector(".cn-item"); pg.wait_for_timeout(500)
+            assert pg.evaluate(OVERFLOW) and pg.evaluate(STATS) == ["2", "1", "5"]
             if mob:
                 assert pg.evaluate(FIRST_TOP) <= hh - 80, (w, pg.evaluate(FIRST_TOP))   # birinchi sovg'a birinchi ekranda
                 assert pg.evaluate("document.querySelector('.cn-stats').getBoundingClientRect().bottom") < hh // 2
                 assert pg.evaluate(COLS) == 2
-                pg.locator("[data-coin-how] summary").click()
-                assert pg.evaluate("document.querySelector('[data-coin-how]').open") and pg.locator(".cn-steps").is_visible()
-                pg.locator("[data-coin-how] summary").click()
                 # yopishqoq tablar
                 pg.evaluate("window.scrollTo(0, 900)"); pg.wait_for_timeout(300)
                 top = pg.evaluate("document.querySelector('.pf-tabs').getBoundingClientRect().top")
@@ -71,7 +83,7 @@ try:
                 pg.screenshot(path=str(SHOT / f"coin_{w}_sticky.png"))
                 pg.evaluate("window.scrollTo(0, 0)")
             else:
-                assert pg.evaluate(COLS) == 3 and pg.locator(".cn-steps").is_visible()
+                assert pg.evaluate(COLS) == 3
             if w == 390:
                 pg.screenshot(path=str(SHOT / "coin_390_first_screen.png"))
                 pg.screenshot(path=str(SHOT / "coin_390_full.png"), full_page=True)

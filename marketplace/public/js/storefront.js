@@ -1680,14 +1680,15 @@
 		let balance = Number(root.dataset.balance) || 0;
 		let busy = false;
 
-		// «Qanday ishlaydi?»: noutbukda doim ochiq, telefonda yig'ilgan (tugma bilan ochiladi)
-		const how = $("[data-coin-how]", root);
-		if (how) {
-			const wide = matchMedia("(min-width: 900px)");
-			const syncHow = () => { if (wide.matches) how.open = true; };
-			syncHow();
-			wide.addEventListener?.("change", syncHow);
-		}
+		// Tushuntirish kartasi: ✕ — silliq yo'qoladi va shu brauzerda boshqa chiqmaydi (localStorage bo'lmasa — faqat shu sessiyada)
+		const intro = $("[data-coin-intro-close]", root)?.closest(".cn-intro");
+		intro?.querySelector("[data-coin-intro-close]").addEventListener("click", () => {
+			try { localStorage.setItem(intro.dataset.key, "1"); } catch { /* xotira yo'q */ }
+			const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+			if (calm) return intro.remove();
+			intro.classList.add("is-closing");
+			setTimeout(() => intro.remove(), 250);
+		});
 
 		// Tovar galereyasi: nuqtalar joriy rasmga ergashadi, strelkalar lentani bitta rasmga suradi
 		$$("[data-cn-gal]", root).forEach((track) => {

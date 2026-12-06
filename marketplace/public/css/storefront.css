@@ -1740,12 +1740,6 @@ html.sf-noscroll, html.sf-noscroll body { overflow: hidden; }
 .cn-stat svg { display: none; }
 .cn-stat b { font-size: 22px; line-height: 1.1; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .cn-stat span { font-size: 11.5px; line-height: 1.2; opacity: .88; }
-.cn-how > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; padding: 0 2px; font-size: 14.5px; font-weight: 600; color: var(--brand); cursor: pointer; list-style: none; }
-.cn-how > summary::-webkit-details-marker { display: none; }
-.cn-how > summary::after { content: ""; flex: none; width: 8px; height: 8px; margin-right: 4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg) translateY(-2px); transition: transform .2s var(--pf-ease); }
-.cn-how[open] > summary::after { transform: rotate(-135deg) translateY(-2px); }
-.cn-how > summary:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 8px; }
-.cn-how[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: 8px; }
 .cn-tag { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; line-height: 1.5; background: color-mix(in srgb, var(--muted) 14%, transparent); color: var(--muted); }
 .cn-tag--new { background: color-mix(in srgb, var(--pf-green) 14%, var(--surface)); color: var(--pf-green); }
 .cn-row.is-zero .cn-row__ico { opacity: .75; }
@@ -1775,10 +1769,7 @@ html.sf-noscroll, html.sf-noscroll body { overflow: hidden; }
 	.cn-share { padding: 22px; gap: 14px; }
 	.cn-share__label { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: normal; font-size: 13px; font-weight: 600; color: var(--muted); }
 	.cn-link { height: 48px; padding: 0 14px; }
-	.cn-how > summary { display: none; }
-	.cn-how::details-content { content-visibility: visible; display: block; }
-	.cn-how .cn-steps { padding-top: 14px; border-top: 1px solid var(--line); }
-	.cn-hist { padding: 8px 24px 12px; }
+				.cn-hist { padding: 8px 24px 12px; }
 	.cn-item__body { padding: 14px 16px 16px; }
 }
 @media (min-width: 1100px) {
@@ -1800,3 +1791,15 @@ html.sf-noscroll, html.sf-noscroll body { overflow: hidden; }
 .sf-status svg { width: 13px; height: 13px; margin: -2px 4px 0 0; vertical-align: middle; }
 .sf-orow__coin { display: inline-flex; align-items: center; gap: 5px; }
 .sf-orow__coin svg { flex: none; width: 18px; height: 18px; padding: 2px; border-radius: 50%; background: var(--cn-gold, #F5B531); color: #4a2c00; }
+
+/* Coin: bir martalik tushuntirish kartasi (hero ustida, ✕ bilan yopiladi) */
+.cn-intro { position: relative; margin: 0 0 10px; padding: 14px 56px 8px 16px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); transition: opacity .2s ease, transform .2s ease; }
+.cn-intro.is-closing { opacity: 0; transform: translateY(-6px); pointer-events: none; }
+.cn-intro h2 { margin: 0 0 8px; font-size: 16px; line-height: 1.3; font-weight: 700; }
+.cn-intro .cn-steps { padding-bottom: 8px; }
+.cn-intro__x { position: absolute; top: 4px; right: 4px; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; color: var(--muted); }
+.cn-intro__x svg { width: 20px; height: 20px; }
+.cn-intro__x:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+@media (hover: hover) { .cn-intro__x:hover { background: var(--bg); color: var(--ink); } }
+@media (prefers-reduced-motion: reduce) { .cn-intro { transition: none; } }
+@media (min-width: 900px) { .cn-intro { margin-bottom: 14px; padding: 18px 64px 10px 22px; } }
