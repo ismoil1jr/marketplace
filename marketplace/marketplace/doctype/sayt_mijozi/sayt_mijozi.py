@@ -20,6 +20,12 @@ class SaytMijozi(Document):
 	Coin: ichki saqlash (flags.coin_ichki) hisobga tegmaydi — bazadagi joriy qiymat qaytariladi. Aks holda coin'ning
 	o'zgarishi qo'lda tahrir: manfiy bo'lmasin, tarixga «Admin» qatori yoziladi."""
 
+	def before_insert(self):
+		if not self.referal_kod:
+			from marketplace import coin
+
+			self.referal_kod = coin.yangi_kod()
+
 	def validate(self):
 		self._coin_admin_old = None
 		if self.is_new():

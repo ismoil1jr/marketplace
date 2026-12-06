@@ -496,3 +496,41 @@ class CoinPageCase(UnitTestCase):
 		self.assertNotIn("<script>x", out)
 		self.assertIn("&lt;script&gt;x&lt;/script&gt;", out)
 		self.assertIn("i-image", out)  # rasm yo'q — placeholder
+
+
+class CoinKodCase(UnitTestCase):
+	"""Referal kod Sayt Mijozi yaratilganda beriladi; sahifa GET'da hech narsa yozmaydi; telefon niqobi sahifada to'g'ri."""
+
+	setUp = CoinCase.setUp
+	tearDown = CoinCase.tearDown
+
+	def test_new_sayt_mijozi_gets_valid_code(self):
+		m = make_sayt_mijozi(self.shop, "+998900000501")
+		kod = frappe.db.get_value("Sayt Mijozi", m, "referal_kod")
+		self.assertTrue(coin.KOD_RE.match(kod or ""))
+		self.assertEqual(coin.ensure_kod(m), kod)
+
+	def test_patch_backfills_missing_codes(self):
+		from marketplace.patches import referal_kod_toldirish
+
+		m = make_sayt_mijozi(self.shop, "+998900000502")
+		frappe.db.set_value("Sayt Mijozi", m, "referal_kod", None, update_modified=False)
+		referal_kod_toldirish.execute()
+		self.assertTrue(coin.KOD_RE.match(frappe.db.get_value("Sayt Mijozi", m, "referal_kod") or ""))
+
+	def test_sahifa_is_read_only(self):
+		owner, cust = make_customer_member(self.shop, "+998900000503", coin=5)
+		frappe.db.set_value("Sayt Mijozi", owner, "referal_kod", None, update_modified=False)
+		before = frappe.db.get_value("Sayt Mijozi", owner, ["referal_kod", "modified"], as_dict=True)
+		counts = (frappe.db.count("Sayt Mijozi"), frappe.db.count("Coin Harakati"))
+		s = coin.sahifa(cust, self.shop)
+		self.assertIsNone(s["havola"])
+		self.assertEqual(frappe.db.get_value("Sayt Mijozi", owner, ["referal_kod", "modified"], as_dict=True), before)
+		self.assertEqual((frappe.db.count("Sayt Mijozi"), frappe.db.count("Coin Harakati")), counts)
+
+	def test_rendered_history_shows_full_mask(self):
+		out = frappe.render_template(
+			'{% from "marketplace/templates/storefront/macros.html" import coin_tarix_row %}{{ coin_tarix_row(h) }}',
+			{"h": {"miqdor": 5, "turi": "Referal", "telefon": coin.mask_phone("+998900000502"), "sana": "01.01.2026", "izoh": ""}},
+		)
+		self.assertIn("+998 90 *** ** 02 ro‘yxatdan o‘tdi", out)

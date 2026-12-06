@@ -51,15 +51,21 @@ def harakat(sayt_mijozi, miqdor, turi, **extra):
 	return doc.name
 
 
-def ensure_kod(sayt_mijozi):
-	"""Mijozning referal kodi: bor bo'lsa o'sha, yo'q bo'lsa yangisi (8 belgi, takrorlanmas)."""
-	kod = frappe.db.get_value("Sayt Mijozi", sayt_mijozi, "referal_kod")
-	if kod:
-		return kod
+def yangi_kod():
+	"""Takrorlanmas referal kod (8 belgi)."""
 	while True:
 		kod = "".join(secrets.choice(KOD_ALFAVIT) for _i in range(KOD_UZUNLIK))
 		if not frappe.db.exists("Sayt Mijozi", {"referal_kod": kod}):
-			break
+			return kod
+
+
+def ensure_kod(sayt_mijozi):
+	"""Mijozning referal kodi: bor bo'lsa o'sha, yo'q bo'lsa yangisi (yozadi — GET'da chaqirilmaydi;
+	kod odatda Sayt Mijozi yaratilganda beriladi, eskilariga — patches/referal_kod_toldirish)."""
+	kod = frappe.db.get_value("Sayt Mijozi", sayt_mijozi, "referal_kod")
+	if kod:
+		return kod
+	kod = yangi_kod()
 	frappe.db.set_value("Sayt Mijozi", sayt_mijozi, "referal_kod", kod, update_modified=False)
 	return kod
 
@@ -139,8 +145,9 @@ def referal(shop, phone, yangi, kod):
 
 
 def havola(sayt_mijozi):
-	shop = frappe.db.get_value("Sayt Mijozi", sayt_mijozi, "shop")
-	return f"{frappe.utils.get_url()}/s/{quote(shop)}?ref={ensure_kod(sayt_mijozi)}"
+	"""Faqat o'qiydi. Kod bo'lmasa (bo'lmasligi kerak) — None."""
+	shop, kod = frappe.db.get_value("Sayt Mijozi", sayt_mijozi, ["shop", "referal_kod"])
+	return f"{frappe.utils.get_url()}/s/{quote(shop)}?ref={kod}" if kod else None
 
 
 # ---------------- Coin do'koni ----------------
