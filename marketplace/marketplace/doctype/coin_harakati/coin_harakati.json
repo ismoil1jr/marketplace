@@ -1,0 +1,129 @@
+{
+ "actions": [],
+ "autoname": "format:CH-{######}",
+ "creation": "2026-12-06 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "shop",
+  "sayt_mijozi",
+  "turi",
+  "miqdor",
+  "qoldiq",
+  "column_break_1",
+  "dost_telefon",
+  "dost",
+  "coin_buyurtma",
+  "izoh"
+ ],
+ "fields": [
+  {
+   "fieldname": "shop",
+   "fieldtype": "Link",
+   "label": "Do‘kon",
+   "read_only": 1,
+   "options": "Shop",
+   "reqd": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "sayt_mijozi",
+   "fieldtype": "Link",
+   "label": "Sayt mijozi",
+   "read_only": 1,
+   "options": "Sayt Mijozi",
+   "reqd": 1,
+   "in_standard_filter": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "turi",
+   "fieldtype": "Select",
+   "label": "Turi",
+   "read_only": 1,
+   "options": "Referal\nXarid\nXaridni qaytarish\nAdmin\nBekor qilish",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "miqdor",
+   "fieldtype": "Int",
+   "label": "Miqdor",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "qoldiq",
+   "fieldtype": "Int",
+   "label": "Qoldiq",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "dost_telefon",
+   "fieldtype": "Data",
+   "label": "Do‘st telefoni",
+   "read_only": 1
+  },
+  {
+   "fieldname": "dost",
+   "fieldtype": "Link",
+   "label": "Do‘st",
+   "read_only": 1,
+   "options": "Sayt Mijozi"
+  },
+  {
+   "fieldname": "coin_buyurtma",
+   "fieldtype": "Data",
+   "label": "Coin buyurtma",
+   "read_only": 1
+  },
+  {
+   "fieldname": "izoh",
+   "fieldtype": "Data",
+   "label": "Izoh",
+   "read_only": 1
+  }
+ ],
+ "in_create": 1,
+ "links": [],
+ "modified": "2026-12-06 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Marketplace",
+ "name": "Coin Harakati",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "turi",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "Marketplace Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "Shop Seller",
+   "read": 1,
+   "report": 1
+  },
+  {
+   "role": "Shop Sales Manager",
+   "read": 1,
+   "report": 1
+  }
+ ]
+}

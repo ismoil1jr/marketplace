@@ -166,6 +166,8 @@ def _listed(shop, phone):
 def _save_listed(doc):
 	doc.doimiy_mijoz = frappe.db.get_value("Doimiy Mijoz", {"shop": doc.shop, "phone": doc.phone}) if doc.shop else None
 	doc.flags.ignore_permissions = True
+	# Ichki saqlash coin'ga tegmaydi (referal/xarid bilan poyga bo'lmasin) — Sayt Mijozi.validate
+	doc.flags.coin_ichki = True
 	doc.save()
 	if doc.telegram_id:
 		frappe.enqueue(

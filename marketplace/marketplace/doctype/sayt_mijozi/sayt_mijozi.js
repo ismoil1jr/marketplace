@@ -1,12 +1,14 @@
 // Saytga kirgan mijoz: ism, telefon va uning shu do'kondagi buyurtmalari
 frappe.ui.form.on("Sayt Mijozi", {
 	refresh(frm) {
-		frm.disable_save();
 		if (frm.doc.customer) {
 			frm.add_custom_button(__("Buyurtmalari"), () =>
 				frappe.set_route("List", "Sales Order", { customer: frm.doc.customer, shop: frm.doc.shop })
 			);
 		}
+		frm.add_custom_button(__("Coin tarixi"), () =>
+			frappe.set_route("List", "Coin Harakati", { sayt_mijozi: frm.doc.name })
+		);
 		if (frm.doc.doimiy_mijoz) {
 			frm.add_custom_button(__("Doimiy mijoz anketasi"), () => frappe.set_route("Form", "Doimiy Mijoz", frm.doc.doimiy_mijoz));
 		}

@@ -135,6 +135,10 @@ def sayt_mijozi_query(user=None):
 	return shop_query(user, "Sayt Mijozi")
 
 
+def coin_harakati_query(user=None):
+	return shop_query(user, "Coin Harakati")
+
+
 def tovar_sharhi_query(user=None):
 	return shop_query(user, "Tovar Sharhi")
 
