@@ -1706,6 +1706,13 @@ html.sf-noscroll, html.sf-noscroll body { overflow: hidden; }
 .cn-buy { margin-top: auto; height: 46px; padding: 0 8px; font-size: 14px; line-height: 1.2; }
 .cn-buy[disabled] { opacity: 1; background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
 .cn-item.is-locked .cn-item__img img { filter: saturate(.7); }
+/* Qoldiq: «3 ta qoldi» (5 tagacha) va «Tugagan» — coin.sahifa qoldi; tugagan sovg'a ro'yxat oxirida, rasmi xira */
+.cn-stock { margin: 0; color: #9A5B00; font-size: 13px; font-weight: 700; line-height: 1.3; }
+.cn-stock.is-out { color: var(--sale); }
+.cn-stock[hidden] { display: none; }
+.cn-item.is-out .cn-item__img img { filter: grayscale(.7); opacity: .7; }
+.layout-story .cn-stock { color: #F5C451; }
+.layout-story .cn-stock.is-out { color: #F07B72; }
 .cn-err { margin: 2px 0 0; }
 .cn-err[hidden] { display: none; }
 .cn-done { display: flex; align-items: flex-start; gap: 8px; margin: auto 0 0; padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--pf-green) 12%, var(--surface)); color: var(--pf-green); font-size: 14px; font-weight: 600; line-height: 1.35; animation: gl-step-in .3s var(--pf-ease) both; }

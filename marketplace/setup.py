@@ -78,8 +78,9 @@ CUSTOM_FIELDS = {
 			"description": "Belgilansa: saytga kirgan har bir mijozning savatiga (Telegram orqali kirgan-kirmaganidan qat'i nazar) bu tovar o'zi 1 dona qo'shilib turadi. Mijoz o'chirsa — qayta qo'shilmaydi. Rangli tovarda — omborda bor birinchi rang",
 		},
 		{
-			# Coin sovg'alari uchun texnik tovar (har do'konga bitta, orders.coin_item): ombor tovari emas, saytda hech
-			# qachon chiqmaydi (is_published majburan 0 — orders.coin_item_guard), buyurtma qatori nomida — sovg'a nomi
+			# Coin sovg'asi tovari: saytda hech qachon chiqmaydi (is_published majburan 0 — orders.coin_item_guard), katalog,
+			# Ombor ro'yxati, sotuvchi paneli va tanlovlarda yo'q. Har Coin Tovar'ning o'z ombor tovari bor (mp_coin_tovar,
+			# coin_ombor.ensure_item). Eski coin buyurtmalardagi do'konning bitta texnik tovari (mp_coin_tovar bo'sh) — ombor tovari emas
 			"fieldname": "mp_coin_sovga",
 			"label": "Coin sovg'asi (texnik)",
 			"fieldtype": "Check",
@@ -88,6 +89,18 @@ CUSTOM_FIELDS = {
 			"hidden": 1,
 			"no_copy": 1,
 			"insert_after": "mp_tovar_id",
+		},
+		{
+			# Shu tovar qaysi Coin Tovar'niki (coin_ombor.ensure_item): kirim — Coin Tovar formasidagi «Kirim qilish»
+			"fieldname": "mp_coin_tovar",
+			"label": "Coin sovg‘asi",
+			"fieldtype": "Link",
+			"options": "Coin Tovar",
+			"read_only": 1,
+			"no_copy": 1,
+			"search_index": 1,
+			"depends_on": "mp_coin_tovar",
+			"insert_after": "mp_coin_sovga",
 		},
 		{
 			# Instagram formasi (Google Sheets) murojaati qaysi tovar bo'yicha: SMM varaq/forma nomiga yoki tovar_id ustuniga
@@ -477,6 +490,18 @@ CUSTOM_FIELDS = {
 			"allow_in_quick_entry": 1,
 			"mandatory_depends_on": "eval:!doc.is_group && (doc.shop || frappe.boot.marketplace_shop)",
 			"description": "tasnif.soliq.uz da MXIK kodining ichida turadi (masalan \"dona\" uchun). Soliq chekida MXIK bilan birga majburiy",
+		},
+		{
+			# Do'konning «Coin sovg‘alari» kategoriyasi (coin_ombor.coin_group): faqat coin sovg'asi tovarlari. Sotuvchining
+			# kategoriyalari, tovar paneli tanlovi va saytda ko'rinmaydi; MXIK talab qilinmaydi (sovg'a sotilmaydi)
+			"fieldname": "mp_coin_guruh",
+			"label": "Coin sovg‘alari kategoriyasi",
+			"fieldtype": "Check",
+			"default": "0",
+			"read_only": 1,
+			"hidden": 1,
+			"no_copy": 1,
+			"insert_after": "package_code",
 		},
 	],
 	"Customer": [

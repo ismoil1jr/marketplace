@@ -75,6 +75,7 @@ class CoinOrderCase(UnitTestCase):
 	# ---------- Yaratish ----------
 
 	def test_purchase_creates_submitted_order_in_shop(self):
+		leads = frappe.db.count("Murojaat")
 		m, cust, b, r = self._buy("+998900000401", price=30, nomi="Termos")
 		self.assertEqual(r["order"], b.sales_order)
 		so = frappe.get_doc("Sales Order", b.sales_order)
@@ -94,25 +95,26 @@ class CoinOrderCase(UnitTestCase):
 		item = frappe.db.get_value(
 			"Item", line.item_code, ["shop", "is_stock_item", "is_published", "mp_majburiy", "mp_coin_sovga", "disabled"], as_dict=True
 		)
+		# Satr — shu sovg'aning o'z ombor tovari (qoldig'i bor), do'kon omboridan
 		self.assertEqual(
 			(item.shop, item.is_stock_item, item.is_published, item.mp_majburiy, item.mp_coin_sovga, item.disabled),
-			(self.shop, 0, 0, 0, 1, 0),
+			(self.shop, 1, 0, 0, 1, 0),
 		)
-		# Murojaat ham qoladi — izohida buyurtma raqami, buyurtmaga bog'langan
-		lead = frappe.get_doc("Murojaat", b.murojaat)
-		self.assertIn(so.name, lead.izoh)
-		self.assertEqual(lead.buyurtma, so.name)
-		# Ish — buyurtmaning o'zida (Sotuv paneli «Yangi» buyurtmalar): murojaat alohida navbatda turmaydi
-		self.assertEqual(lead.holat, "Buyurtma berdi")
+		self.assertEqual(line.item_code, frappe.db.get_value("Coin Tovar", b.coin_tovar, "item"))
+		self.assertEqual(line.warehouse, frappe.db.get_value("Shop", self.shop, "warehouse"))
+		# Murojaat yaratilmaydi — ish «Buyurtmalar»da (Coin Buyurtma.murojaat — faqat eski yozuvlar uchun)
+		self.assertFalse(b.murojaat)
+		self.assertEqual(frappe.db.count("Murojaat"), leads)
 		self.assertEqual(frappe.db.get_value("Sayt Mijozi", m, "coin"), 0)
 
-	def test_technical_item_is_one_per_shop_and_never_public(self):
+	def test_gift_item_is_one_per_coin_tovar_and_never_public(self):
 		_m, _c, b1, _r = self._buy("+998900000402")
 		_m, _c, b2, _r = self._buy("+998900000403")
 		code1 = frappe.db.get_value("Sales Order Item", {"parent": b1.sales_order}, "item_code")
 		code2 = frappe.db.get_value("Sales Order Item", {"parent": b2.sales_order}, "item_code")
-		self.assertEqual(code1, code2)
-		self.assertEqual(frappe.db.count("Item", {"shop": self.shop, "mp_coin_sovga": 1}), 1)
+		self.assertNotEqual(code1, code2)  # har sovg'aning o'z ombor tovari
+		self.assertEqual(frappe.db.get_value("Item", code1, "mp_coin_tovar"), b1.coin_tovar)
+		self.assertEqual(frappe.db.count("Item", {"mp_coin_tovar": b1.coin_tovar}), 1)
 		from marketplace import storefront
 
 		shop = storefront.get_shop(self.shop)
@@ -123,7 +125,7 @@ class CoinOrderCase(UnitTestCase):
 		with self.assertRaises(Exception):
 			storefront.get_product(shop, code1)
 
-	def test_technical_item_cannot_be_published(self):
+	def test_gift_item_cannot_be_published(self):
 		_m, _c, b, _r = self._buy("+998900000404")
 		code = frappe.db.get_value("Sales Order Item", {"parent": b.sales_order}, "item_code")
 		item = frappe.get_doc("Item", code)
@@ -155,12 +157,18 @@ class CoinOrderCase(UnitTestCase):
 
 	def test_not_enough_coin_creates_nothing(self):
 		m, cust = make_customer_member(self.shop, "+998900000407", coin=10)
+		t = make_coin_tovar(self.shop, coin=30)
 		items = frappe.db.count("Item", {"mp_coin_sovga": 1})
+		bin_before = frappe.db.get_value("Bin", {"item_code": frappe.db.get_value("Coin Tovar", t, "item")}, ["actual_qty", "reserved_qty"])
 		orders_before = frappe.db.count("Sales Order", {"customer": cust})
 		with self.assertRaises(frappe.ValidationError):
-			coin.sotib_ol(cust, self.shop, make_coin_tovar(self.shop, coin=30))
+			coin.sotib_ol(cust, self.shop, t)
 		self.assertEqual(frappe.db.count("Sales Order", {"customer": cust}), orders_before)
 		self.assertEqual(frappe.db.count("Item", {"mp_coin_sovga": 1}), items)
+		self.assertEqual(
+			frappe.db.get_value("Bin", {"item_code": frappe.db.get_value("Coin Tovar", t, "item")}, ["actual_qty", "reserved_qty"]),
+			bin_before,
+		)
 		self.assertEqual(frappe.db.count("Coin Harakati", {"sayt_mijozi": m, "turi": "Xarid"}), 0)
 		self.assertEqual(frappe.db.count("Coin Buyurtma", {"sayt_mijozi": m}), 0)
 
@@ -385,7 +393,8 @@ class CoinOrderFixCase(UnitTestCase):
 	_refunds = CoinOrderCase._refunds
 
 	def _technical_item(self):
-		return orders.coin_item(self.shop)
+		"""Coin sovg'asining ombor tovari (har Coin Tovar'ga bittadan, coin_ombor.ensure_item)."""
+		return frappe.db.get_value("Coin Tovar", make_coin_tovar(self.shop, coin=30), "item")
 
 	# ---------- I1: mijozning boshqa murojaatlari ----------
 
@@ -400,8 +409,9 @@ class CoinOrderFixCase(UnitTestCase):
 		_m, _c, b, _r = self._buy(phone)
 		murojaat._sync_orders(self.shop)
 		self.assertEqual(frappe.db.get_value("Murojaat", lead.name, ["holat", "buyurtma"]), ("Yangi", None))
-		# Coin murojaatining o'zi — o'z buyurtmasi bilan yopiq, boshqasiga aylanmaydi
-		self.assertEqual(frappe.db.get_value("Murojaat", b.murojaat, ["holat", "buyurtma"]), ("Buyurtma berdi", b.sales_order))
+		# Coin xaridi murojaat yaratmaydi — ish «Buyurtmalar»da
+		self.assertFalse(b.murojaat)
+		self.assertEqual(frappe.db.count("Murojaat", {"telefon": lead.telefon}), 1)
 
 	# ---------- I2: texnik tovar ombor va katalog ko'rinishlarida yo'q ----------
 
@@ -416,8 +426,9 @@ class CoinOrderFixCase(UnitTestCase):
 			inventory.check_low_stock(self.shop, [code])
 			sent.assert_not_called()
 			inventory.daily_low_stock_digest()
+		gift_name = frappe.db.get_value("Item", code, "item_name")
 		for call in sent.call_args_list:
-			self.assertNotIn(orders.COIN_ITEM_NAME, call.args[1])
+			self.assertNotIn(gift_name, call.args[1])
 		with patch("marketplace.telegram_bot.seller_shop_names", return_value={self.shop: "Do'kon"}), \
 			patch("marketplace.telegram_bot.admin_ids", return_value=[]), patch("marketplace.telegram_bot._day_lines", return_value=[]):
 			text = telegram_bot.seller_greeting("Ali", "1")
@@ -433,7 +444,7 @@ class CoinOrderFixCase(UnitTestCase):
 			lambda: panel.get_product(code, self.shop),
 			lambda: panel.set_published(code, 1, self.shop),
 			lambda: panel.archive_product(code, self.shop),
-			lambda: panel.save_product({"code": code, "name": "Coin sovg‘asi", "price": 1000, "group": orders._coin_item_group()}, self.shop),
+			lambda: panel.save_product({"code": code, "name": "Coin sovg‘asi", "price": 1000, "group": frappe.db.get_value("Item", code, "item_group")}, self.shop),
 		):
 			with self.assertRaises(frappe.PermissionError):
 				call()
@@ -538,7 +549,7 @@ class CoinOrderFixCase(UnitTestCase):
 		jobs = [c.args[0] if c.args else c.kwargs.get("method") for c in enq.call_args_list]
 		self.assertEqual([j for j in jobs if str(j).startswith("marketplace.")], ["marketplace.telegram_bot.notify_coin_order"])
 		logs = frappe.get_all(
-			"Notification Log", filters={"document_name": ["in", [b.sales_order, b.murojaat]]}, fields=["for_user", "subject", "document_type"]
+			"Notification Log", filters={"document_name": b.sales_order}, fields=["for_user", "subject", "document_type"]
 		)
 		members = frappe.get_all("Shop Member", filters={"parent": self.shop, "parenttype": "Shop"}, fields=["user", "role"])
 		quiet = set(COURIER_MEMBERS) | set(PACKER_MEMBERS)
@@ -584,7 +595,7 @@ class CoinOrderFixCase(UnitTestCase):
 				"shop": self.shop, "payment_status": "Bekor", "coin_buyurtma": b.name, "coin_miqdor": 30,
 				"set_warehouse": frappe.db.get_value("Shop", self.shop, "warehouse"),
 				"selling_price_list": storefront._selling_price_list(),
-				"items": [{"item_code": orders.coin_item(self.shop), "qty": 1, "rate": 0, "delivery_date": add_days(frappe.utils.today(), 2)}],
+				"items": [{"item_code": frappe.db.get_value("Coin Tovar", b.coin_tovar, "item"), "qty": 1, "rate": 0, "delivery_date": add_days(frappe.utils.today(), 2)}],
 			}
 		)
 		forged.flags.ignore_permissions = True
@@ -604,15 +615,6 @@ class CoinOrderFixCase(UnitTestCase):
 		with self.assertRaisesRegex(frappe.ValidationError, "qayta oching"):
 			b.save(ignore_permissions=True)
 		self.assertEqual(self._refunds(m), 0)
-
-	def test_technical_item_get_or_create_survives_race(self):
-		"""M4: ikki so'rov bir vaqtda birinchi coin xaridini qilsa — ikkinchisi ham o'sha tovarni oladi, xato emas."""
-		code = orders.coin_item(self.shop)
-		before = len(frappe.local.message_log)
-		with patch("marketplace.orders._find_coin_item", side_effect=[None, code]):
-			self.assertEqual(orders.coin_item(self.shop), code)
-		self.assertEqual(frappe.db.count("Item", {"shop": self.shop, "mp_coin_sovga": 1}), 1)
-		self.assertEqual(len(frappe.local.message_log), before)
 
 	def test_last_delivery_ignores_abandoned_and_cancelled(self):
 		"""M6: tashlab ketilgan savat (mp_placed=0) va bekor qilingan buyurtma «oxirgi buyurtma» emas."""
@@ -679,7 +681,8 @@ class CoinOrderFixCase(UnitTestCase):
 		methods = {r["method"]: r for r in reports._payment_methods(self.shop, day, day)}
 		self.assertGreaterEqual(methods["Coin"]["orders"], 1)
 		top = reports._top_products(self.shop, day, day)
-		self.assertNotIn(orders.coin_item(self.shop), [r["item_code"] for r in top["by_qty"] + top["by_amount"]])
+		gift_item = frappe.db.get_value("Coin Tovar", b.coin_tovar, "item")
+		self.assertNotIn(gift_item, [r["item_code"] for r in top["by_qty"] + top["by_amount"]])
 
 	def test_labels_after_delivery_and_add_lines(self):
 		"""M11: topshirilgan coin buyurtma panelda «topshirildi»; unga tovar qo'shib bo'lmaydi (coin haqida xabar)."""

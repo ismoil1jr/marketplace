@@ -27,10 +27,16 @@ def make_customer_member(shop, phone, coin=0):
 	return m, customer
 
 
-def make_coin_tovar(shop, coin, faol=1):
-	return frappe.get_doc(
+def make_coin_tovar(shop, coin, faol=1, soni=3):
+	"""Coin Tovar (o'z ombor tovari bilan); soni > 0 va do'konda ombor bo'lsa — shuncha dona kirim (mijoz olishi uchun)."""
+	doc = frappe.get_doc(
 		{"doctype": "Coin Tovar", "shop": shop, "nomi": "Sinov sovg'a", "rasm": "/files/test.png", "coin": coin, "faol": faol}
-	).insert(ignore_permissions=True).name
+	).insert(ignore_permissions=True)
+	if soni and frappe.db.get_value("Shop", shop, "warehouse"):
+		from marketplace.coin_ombor import kirim_qil
+
+		kirim_qil(doc, soni)
+	return doc.name
 
 
 class CoinCase(UnitTestCase):
@@ -321,21 +327,23 @@ class CoinShopCase(UnitTestCase):
 	tearDown = CoinCase.tearDown
 	_seller = CoinCase._seller
 
-	def test_sotib_ol_deducts_and_creates_lead(self):
+	def test_sotib_ol_deducts_and_creates_order_not_lead(self):
 		m, cust = make_customer_member(self.shop, "+998900000301", coin=30)
 		t = make_coin_tovar(self.shop, coin=30)
-		with patch("marketplace.sotuv.murojaat._notify"):
+		leads = frappe.db.count("Murojaat")
+		with patch("marketplace.sotuv.murojaat._notify") as lead_n:
 			r = coin.sotib_ol(cust, self.shop, t)
 		self.assertEqual(r["qoldiq"], 0)
 		b = frappe.get_doc("Coin Buyurtma", r["buyurtma"])
 		self.assertEqual((b.holat, b.coin), ("Yangi", 30))
-		lead = frappe.get_doc("Murojaat", b.murojaat)
-		# Murojaat — yozuv sifatida (buyurtmaga bog'langan, yopiq): ish buyurtmaning o'zida (Sotuv paneli «Yangi»)
-		self.assertEqual((lead.manba, lead.holat, lead.shop, lead.buyurtma), ("Coin", "Buyurtma berdi", self.shop, b.sales_order))
-		self.assertIn("30 coin", lead.izoh)
+		self.assertTrue(b.sales_order)
+		# Murojaat yaratilmaydi: coin xaridi — «Buyurtmalar»da (Sales Order), «Murojaatlar»da emas
+		self.assertFalse(b.murojaat)
+		self.assertEqual(frappe.db.count("Murojaat"), leads)
+		lead_n.assert_not_called()
 
 	def test_sotib_ol_notifies_once(self):
-		"""Bitta xarid — bitta xabar (buyurtma haqida, «Coin bilan olingan»); murojaat jim yoziladi."""
+		"""Bitta xarid — bitta xabar (buyurtma haqida, «Coin bilan olingan»); murojaat yaratilmaydi."""
 		m, cust = make_customer_member(self.shop, "+998900000306", coin=30)
 		with patch("marketplace.sotuv.murojaat._notify") as lead_n, patch("marketplace.orders._notify_coin_order") as order_n:
 			coin.sotib_ol(cust, self.shop, make_coin_tovar(self.shop, coin=30))

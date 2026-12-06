@@ -40,7 +40,7 @@ def shop_products(shop, search=None, only_low=0):
 	threshold = low_threshold(shop)
 	_status = lambda available: status_of(available, threshold)  # noqa: E731
 	fields = ["name", "item_name", "item_group", "image", "has_variants", "variant_of", "variant_price", "is_published"]
-	# Coin sovg'alarining texnik tovari (orders.coin_item) ombor tovari emas — «tugagan» deb chiqmasin
+	# Coin sovg'alarining tovarlari (mp_coin_sovga) katalog tovari emas: qoldig'i va kirimi — Coin Tovar formasida (coin_ombor)
 	items = frappe.get_all("Item", filters={"shop": shop, "disabled": 0, "mp_coin_sovga": 0}, fields=fields, order_by="item_name asc")
 	codes = [i.name for i in items]
 	if not codes:

@@ -310,6 +310,8 @@ doc_events = {
 	},
 	"Sales Order": {
 		"before_validate": "marketplace.permissions.set_shop",
+		# «Coin» to'lov turi/manbasi faqat coin xaridida (orders.create_coin_order): qo'lda, nusxa yoki amend bilan — yo'q
+		"validate": "marketplace.orders.coin_payment_guard",
 		# Yangi buyurtma: sotuvchiga bildirishnoma (Desk) va Telegram xabari. Saytdagi buyurtma esa
 		# mijoz naqdni tanlaganda yoki to'laganda (orders.confirm_order)
 		"on_submit": [

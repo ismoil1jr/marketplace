@@ -1727,17 +1727,29 @@
 			show();
 		});
 
+		// Qoldiq (data-qoldi — mijozlar olishi mumkin): 5 tadan kam bo'lsa «N ta qoldi», 0 — «Tugagan» va tugma yopiq
+		const stockLabel = (card) => {
+			const el = $("[data-coin-stock]", card);
+			if (!el) return;
+			const left = Number(card.dataset.qoldi) || 0;
+			el.textContent = left <= 0 ? "Tugagan" : left <= 5 ? `${left} ta qoldi` : "";
+			el.hidden = left > 5 || card.classList.contains("is-done");
+			el.classList.toggle("is-out", left <= 0);
+		};
 		const render = () => {
 			$$("[data-coin-bal]").forEach((el) => (el.textContent = balance));
 			$$("[data-coin-badge]").forEach((el) => (el.textContent = balance));
 			$$("[data-coin-item]").forEach((card) => {
+				stockLabel(card);
 				if (card.classList.contains("is-done")) return;
 				const price = Number(card.dataset.coin);
+				const out = (Number(card.dataset.qoldi) || 0) <= 0;
 				const btn = $("[data-coin-buy]", card);
 				const ok = balance >= price;
-				btn.disabled = busy || !ok;
-				btn.textContent = ok ? "Coin bilan olish" : `Yana ${price - balance} coin kerak`;
-				card.classList.toggle("is-locked", !ok);
+				btn.disabled = busy || !ok || out;
+				btn.textContent = out ? "Tugagan" : ok ? "Coin bilan olish" : `Yana ${price - balance} coin kerak`;
+				card.classList.toggle("is-locked", !ok || out);
+				card.classList.toggle("is-out", out);
 			});
 		};
 
@@ -1820,6 +1832,7 @@
 				try {
 					const r = await api("coin_ol", { shop, tovar });
 					balance = Number(r.qoldiq);
+					card.dataset.qoldi = Math.max((Number(card.dataset.qoldi) || 0) - 1, 0);
 					card.classList.add("is-done");
 					btn.hidden = true;
 					$("[data-coin-done]", card).hidden = false;
@@ -1827,6 +1840,8 @@
 				} catch (e) {
 					err.textContent = e.message;
 					err.hidden = false;
+					// Shu orada oxirgi donasini boshqa mijoz oldi — karta «Tugagan» bo'ladi
+					if (/tugagan/i.test(e.message || "")) card.dataset.qoldi = 0;
 				} finally {
 					busy = false;
 					render();

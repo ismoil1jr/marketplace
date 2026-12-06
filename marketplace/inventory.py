@@ -49,7 +49,7 @@ class StockDecreaseError(frappe.ValidationError):
 	pass
 
 
-def receive(warehouse, rows, supplier, remarks=None):
+def receive(warehouse, rows, supplier, remarks=None, coin_sovga=False):
 	"""Kirim: rows = [(item_code, kelgan son, 1 donasining olish narxi)], supplier — shu do'konning Kontragent'i.
 	Bitta "Material Receipt" hujjati (100 qator = 1 hujjat): kimdan olingani mp_kontragent'da, narx — qatorning
 	basic_rate'ida. Oylik chiqim (reports.get_month_summary) va kontragent xaridlari shu yerdan hisoblanadi.
@@ -57,10 +57,14 @@ def receive(warehouse, rows, supplier, remarks=None):
 	Ombor faqat kirim bilan ko'payadi va faqat sotuv (Delivery Note) bilan kamayadi: qo'lda ayirish yo'q,
 	shuning uchun "50 ta keldi, 49 ta yozildi" kabi yo'qotishlar hisobotda ko'rinib turadi.
 	Tuzatishni faqat administrator ERPNext'ning Stock Reconciliation hujjati bilan qiladi.
-	Ruxsat chaqiruvchida tekshirilgan bo'lishi kerak."""
+	coin_sovga — coin sovg'asi kirimi (Coin Tovar formasi, coin_ombor.kirim): kontragent va narx ixtiyoriy (sovg'a tekin
+	kelgan bo'lishi mumkin); faqat coin sovg'asi tovarlari. Ruxsat chaqiruvchida tekshirilgan bo'lishi kerak."""
 	shop = frappe.db.get_value("Shop", {"warehouse": warehouse}, "name")
-	if not supplier or frappe.db.get_value("Kontragent", supplier, "shop") != shop:
+	if (supplier or not coin_sovga) and (not supplier or frappe.db.get_value("Kontragent", supplier, "shop") != shop):
 		frappe.throw(_("Tovar qaysi kontragentdan olinganini ro'yxatdan tanlang"))
+	codes = {r[0] for r in rows}
+	if coin_sovga and frappe.db.count("Item", {"name": ["in", list(codes) or [""]], "mp_coin_tovar": ["is", "set"]}) != len(codes):
+		frappe.throw(_("Kontragentsiz va narxsiz kirim faqat coin sovg‘alari uchun"))
 	items = []
 	for code, qty, rate in rows:
 		qty = flt(qty)
@@ -68,11 +72,14 @@ def receive(warehouse, rows, supplier, remarks=None):
 			frappe.throw(_("Ombordan qo'lda ayirib bo'lmaydi: tovar faqat sotuv orqali kamayadi"), StockDecreaseError)
 		if qty != int(qty):
 			frappe.throw(_("Soni butun bo'lishi kerak"))
-		if flt(rate) <= 0:
+		if flt(rate) < 0 or (flt(rate) == 0 and not coin_sovga):
 			frappe.throw(_("1 donasi necha puldan olinganini yozing"))
 		if qty:
-			# allow_zero_valuation_rate qo'yilmaydi: u bor bo'lsa ERPNext basic_rate'ni 0 qilib yuboradi
-			items.append({"item_code": code, "qty": qty, "t_warehouse": warehouse, "basic_rate": flt(rate)})
+			# allow_zero_valuation_rate faqat narxsiz (tekin) coin sovg'asida: u bor bo'lsa ERPNext basic_rate'ni 0 qilib yuboradi
+			row = {"item_code": code, "qty": qty, "t_warehouse": warehouse, "basic_rate": flt(rate)}
+			if not flt(rate):
+				row["allow_zero_valuation_rate"] = 1
+			items.append(row)
 	if not items:
 		return
 	entry = frappe.get_doc(
@@ -119,7 +126,7 @@ def check_low_stock(shop, item_codes):
 	warehouse = frappe.db.get_value("Shop", shop, "warehouse")
 	if not warehouse or not telegram_bot.token():
 		return
-	# Coin sovg'alarining texnik tovari omborda yo'q — «tugagan» xabari bermaydi
+	# Coin sovg'alarining tovarlari (mp_coin_sovga) katalog tovari emas — «kam qoldi» xabari bermaydi (qoldig'i Coin Tovar formasida)
 	technical = set(frappe.get_all("Item", filters={"name": ["in", list(item_codes) or [""]], "mp_coin_sovga": 1}, pluck="name"))
 	item_codes = [c for c in item_codes if c not in technical]
 	if not item_codes:

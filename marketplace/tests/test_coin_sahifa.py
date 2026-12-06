@@ -128,7 +128,7 @@ class CoinItemSharhCase(UnitTestCase):
 
 		real = make_items(self.shop, 1)[0]
 		cust = make_customer("Coin sharh mijoz")
-		coin_item = orders.coin_item(self.shop)
+		coin_item = frappe.db.get_value("Coin Tovar", make_coin_tovar(self.shop, coin=5), "item")  # sovg'aning ombor tovari
 		o1 = delivered_order(self.shop, cust, coin_item, payment_method="Coin")
 		o2 = delivered_order(self.shop, cust, real)
 		items = [r["item"] for r in sharh.baholanmagan(cust, self.shop)]
@@ -143,7 +143,7 @@ class CoinItemSharhCase(UnitTestCase):
 		from marketplace.tests.test_sharh import make_customer
 
 		cust = make_customer("Coin sharh mijoz 2")
-		coin_item = orders.coin_item(self.shop)
+		coin_item = frappe.db.get_value("Coin Tovar", make_coin_tovar(self.shop, coin=5), "item")  # sovg'aning ombor tovari
 		delivered_order(self.shop, cust, coin_item)
 		self.assertEqual([r for r in sharh.baholanmagan(cust, self.shop) if r["item"] == coin_item], [])
 

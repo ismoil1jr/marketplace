@@ -419,7 +419,9 @@
 
 {# Coin bilan olinadigan tovar kartasi. Barcha matn «| e» bilan (admin yozgan). Holat (yetadi/kerak) JS tomonidan balansga qarab qayta hisoblanadi #}
 {% macro coin_tovar_card(t) %}{% autoescape true %}
-<article class="cn-item" data-coin-item data-tovar="{{ t.name | e }}" data-nomi="{{ t.nomi | e }}" data-coin="{{ t.coin }}">
+{#- qoldi — mijozlar olishi mumkin bo'lgan soni (coin.sahifa: omborda − band). 5 tadan kam bo'lsa «N ta qoldi», 0 — «Tugagan» -#}
+{% set qoldi = t.qoldi | int %}{% set tugagan = qoldi <= 0 %}
+<article class="cn-item{% if tugagan %} is-out{% endif %}" data-coin-item data-tovar="{{ t.name | e }}" data-nomi="{{ t.nomi | e }}" data-coin="{{ t.coin | int }}" data-qoldi="{{ qoldi }}">
 	{% set rasmlar = t.rasmlar if t.rasmlar else ([t.rasm] if t.rasm else []) %}
 	<div class="cn-item__img{% if rasmlar | length > 1 %} cn-gal{% endif %}">
 		{%- if rasmlar | length > 1 -%}
@@ -434,9 +436,10 @@
 	</div>
 	<div class="cn-item__body">
 		<h3>{{ t.nomi | e }}</h3>
+		<p class="cn-stock{% if tugagan %} is-out{% endif %}" data-coin-stock{% if qoldi > 5 %} hidden{% endif %}>{% if tugagan %}Tugagan{% elif qoldi <= 5 %}{{ qoldi }} ta qoldi{% endif %}</p>
 		{% if t.tavsif %}<p>{{ t.tavsif | e }}</p>{% endif %}
 		<p class="gl-err cn-err" role="alert" data-coin-err hidden></p>
-		<button type="button" class="gl-btn cn-buy" data-coin-buy{% if not t.yetadi %} disabled{% endif %}>{% if t.yetadi %}Coin bilan olish{% else %}Yana {{ t.kerak }} coin kerak{% endif %}</button>
+		<button type="button" class="gl-btn cn-buy" data-coin-buy{% if tugagan or not t.yetadi %} disabled{% endif %}>{% if tugagan %}Tugagan{% elif t.yetadi %}Coin bilan olish{% else %}Yana {{ t.kerak }} coin kerak{% endif %}</button>
 		<p class="cn-done" role="status" data-coin-done hidden><svg aria-hidden="true"><use href="#i-check"/></svg><span>Sotib oldingiz, menejerimiz siz bilan bog‘lanadi</span></p>
 	</div>
 </article>{% endautoescape %}

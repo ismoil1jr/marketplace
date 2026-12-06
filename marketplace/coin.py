@@ -156,11 +156,13 @@ def havola(sayt_mijozi):
 
 
 def sotib_ol(customer, shop, coin_tovar):
-	"""Mijoz coin bilan tovar oladi: coin darhol yechiladi, Coin Buyurtma, unga bog'langan buyurtma (Sales Order —
-	Desk «Buyurtmalar»da va mijozning «Aktiv» tabida «Coin bilan olingan») va Murojaat yozuvi yaratiladi.
-	Tekshiruvlar hech narsa yaratishdan OLDIN (qator qulflangan holda); buyurtma yaratilmasa — hech narsa yozilmaydi,
-	coin yechilmaydi. {"buyurtma": nom, "qoldiq": int, "order": Sales Order, "url": buyurtma sahifasi}"""
-	from marketplace import orders
+	"""Mijoz coin bilan sovg'a oladi: coin darhol yechiladi, Coin Buyurtma va unga bog'langan buyurtma (Sales Order — Desk
+	«Buyurtmalar»da va mijozning «Aktiv» tabida «Coin bilan olingan») yaratiladi; buyurtma sovg'aning ombor tovarini
+	zaxiraga oladi. Murojaat yaratilmaydi (ish — «Buyurtmalar»da).
+	Tekshiruvlar hech narsa yozilishidan OLDIN, qatorlar qulflangan holda: mijoz (balans), Coin Tovar va ombor qoldig'i
+	(Bin) — bir vaqtdagi ikki xarid bitta balansni ham, oxirgi donani ham ikki marta ololmaydi. Buyurtma yaratilmasa —
+	hech narsa yozilmaydi, coin yechilmaydi. {"buyurtma": nom, "qoldiq": int, "order": Sales Order, "url": buyurtma sahifasi}"""
+	from marketplace import coin_ombor, orders
 
 	m = frappe.db.get_value("Sayt Mijozi", {"shop": shop, "customer": customer}, ["name", "phone", "full_name"], as_dict=True)
 	if not m:
@@ -168,9 +170,16 @@ def sotib_ol(customer, shop, coin_tovar):
 	# Mijoz qatorini qulflaymiz: bir vaqtdagi ikki so'rov bitta balansni ikki marta sarflamasin
 	row = frappe.db.sql("select coin from `tabSayt Mijozi` where name=%s for update", (m.name,))
 	balans = cint(row[0][0]) if row else 0
-	tovar = frappe.db.get_value("Coin Tovar", coin_tovar, ["name", "shop", "nomi", "coin", "faol"], as_dict=True)
+	# Sovg'a qatori ham qulflanadi: shu sovg'aning xaridlari navbat bilan (oxirgi dona bir kishiga)
+	tovar = frappe.db.sql(
+		"select name, shop, nomi, coin, faol, item from `tabCoin Tovar` where name=%s for update", (coin_tovar,), as_dict=True
+	)
+	tovar = tovar[0] if tovar else None
 	if not tovar or not tovar.faol or tovar.shop != shop or cint(tovar.coin) <= 0:
 		frappe.throw(_("Bu tovar coin bilan sotilmaydi"))
+	warehouse = frappe.db.get_value("Shop", shop, "warehouse")
+	if coin_ombor.mavjud_qulflab(tovar.item, warehouse) < 1:
+		frappe.throw(_("Bu sovg‘a tugagan"), title=_("Tugagan"))
 	tovar.nomi = _oddiy(tovar.nomi)  # saqlanganda qayta ekranlanmasin
 	narx = cint(tovar.coin)
 	if balans < narx:
@@ -185,26 +194,28 @@ def sotib_ol(customer, shop, coin_tovar):
 				"coin_tovar": tovar.name, "tovar_nomi": tovar.nomi, "coin": narx, "holat": "Yangi",
 			}
 		).insert(ignore_permissions=True)
-		so = orders.create_coin_order(shop, customer, m.phone, tovar.nomi, narx, b.name)
+		so = orders.create_coin_order(shop, customer, m.phone, tovar.nomi, narx, b.name, tovar.item)
 		frappe.db.set_value("Coin Buyurtma", b.name, "sales_order", so.name, update_modified=False)
 		harakat(m.name, -narx, "Xarid", coin_buyurtma=b.name, izoh=tovar.nomi)
-		# To'g'ridan-to'g'ri yaratamiz (save_lead emas): ochiq lid dedup'i bu so'rovni yutib yubormasin. Murojaat — yozuv
-		# (CRM tarixi): u o'z buyurtmasi bilan yopiq («Buyurtma berdi»), menejer ishi buyurtmaning o'zida (Sotuv paneli
-		# «Yangi»). Ochiq qolsa menejer ikki joyda ko'rar va murojaatdan ikkinchi (pullik) buyurtma yaratib qo'yishi mumkin edi
-		lead = frappe.get_doc(
-			{
-				"doctype": "Murojaat", "shop": shop, "telefon": m.phone, "ism": ism, "manba": "Coin", "holat": "Buyurtma berdi",
-				"tovar_nomi": tovar.nomi, "buyurtma": so.name,
-				"izoh": f"Coin bilan: {tovar.nomi} ({narx} coin) · {b.name} · buyurtma {so.name}",
-			}
-		).insert(ignore_permissions=True)
-		frappe.db.set_value("Coin Buyurtma", b.name, "murojaat", lead.name, update_modified=False)
 	except Exception:
 		frappe.db.rollback(save_point="coin_sotib_ol")
 		raise
-	# Bitta xarid — bitta xabar (buyurtma haqida, «🪙 Coin bilan olingan: …»); murojaat jim yoziladi
+	# Bitta xarid — bitta xabar (buyurtma haqida, «🪙 Coin bilan olingan: …»)
 	orders._notify_coin_order(so)
 	return {"buyurtma": b.name, "qoldiq": balans - narx, "order": so.name, "url": f"/s/{quote(shop)}/buyurtma/{so.name}"}
+
+
+def sotib_ol_sorov(customer, shop, coin_tovar, urinish=3):
+	"""HTTP so'rovi uchun (api.coin_ol). Bir vaqtdagi xaridlar to'qnashsa — MariaDB snapshot izolyatsiyasi («Record has
+	changed since last read») yoki deadlock, frappe.QueryDeadlockError — tranzaksiya to'liq qaytariladi va xarid yangi
+	holat bilan qayta tekshiriladi: oxirgi dona boshqa mijozga ketgan bo'lsa — «Bu sovg‘a tugagan»."""
+	for i in range(urinish):
+		try:
+			return sotib_ol(customer, shop, coin_tovar)
+		except frappe.QueryDeadlockError:
+			frappe.db.rollback()
+			if i == urinish - 1:
+				raise
 
 
 # ---------------- Mijoz sahifasi ----------------
@@ -214,22 +225,28 @@ def sahifa(customer, shop):
 	"""/s/<shop>/coin uchun ma'lumot. Mijozning shu do'kondagi Sayt Mijozi yo'q bo'lsa — qoldiq 0, ro'yxatlar bo'sh, havola None
 	(sahifa bo'sh holat bilan chiqadi; GET so'rovi hech narsa yaratmaydi)."""
 	m = frappe.db.get_value("Sayt Mijozi", {"shop": shop, "customer": customer}, ["name", "coin"], as_dict=True)
+	from marketplace.coin_ombor import qoldiqlar
+
 	qoldiq = cint(m.coin) if m else 0
 	tovarlar = []
-	for t in frappe.get_all(
+	rows = frappe.get_all(
 		"Coin Tovar",
 		{"shop": shop, "faol": 1},
-		["name", "nomi", "rasm", "rasm_2", "rasm_3", "rasm_4", "rasm_5", "tavsif", "coin"],
+		["name", "shop", "item", "nomi", "rasm", "rasm_2", "rasm_3", "rasm_4", "rasm_5", "tavsif", "coin"],
 		order_by="coin asc, creation asc",
-	):
+	)
+	ombor = qoldiqlar(rows)
+	for t in rows:
 		narx = cint(t.coin)
 		rasmlar = list(dict.fromkeys(u for u in (t.rasm, t.rasm_2, t.rasm_3, t.rasm_4, t.rasm_5) if u))
+		qoldi = ombor[t.name]["mavjud"]  # mijozlar olishi mumkin: omborda − band (kirim qilinmagan — 0)
 		tovarlar.append(
 			{
 				"name": t.name, "nomi": _oddiy(t.nomi), "rasm": rasmlar[0] if rasmlar else "", "rasmlar": rasmlar, "tavsif": _oddiy(t.tavsif), "coin": narx,
-				"yetadi": qoldiq >= narx, "kerak": max(narx - qoldiq, 0),
+				"yetadi": qoldiq >= narx, "kerak": max(narx - qoldiq, 0), "qoldi": qoldi, "tugagan": qoldi <= 0,
 			}
 		)
+	tovarlar.sort(key=lambda t: t["tugagan"])  # tugaganlari oxirida (qolgani — narx bo'yicha, avvalgidek)
 	tarix, taklif, yangi, referal_coin = [], 0, 0, 0
 	if m:
 		for r in frappe.get_all(

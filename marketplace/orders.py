@@ -24,7 +24,6 @@ from marketplace import payments, storefront
 DELIVERY_METHODS = ("Kuryer", "O'zim olaman")
 # Coin bilan olingan sovg'a: Sales Order.payment_method va order_source shu qiymatda (setup.CUSTOM_FIELDS)
 COIN = "Coin"
-COIN_ITEM_NAME = "Coin sovg‘asi"
 
 
 @contextmanager
@@ -513,81 +512,36 @@ def cancel_abandoned():
 
 # ---------------- Coin bilan olingan sovg'a ----------------
 # coin.sotib_ol -> create_coin_order: haqiqiy buyurtma (menejer, upakovkachi, kuryer odatdagidek bajaradi) — summasi 0,
-# to'lov turi va manbasi «Coin», darhol to'langan va do'konga ko'rinadi. Qatorda — do'konning texnik tovari (coin_item),
-# nomi esa sovg'aning o'zi: «Termos (30 coin)». Ombordan hech narsa ayrilmaydi (texnik tovar — ombor tovari emas).
-
-
-def coin_item(shop):
-	"""Do'konning coin sovg'alari uchun texnik tovari: bitta, kerak bo'lganda yaratiladi. Saytda hech qachon
-	chiqmaydi (is_published = 0 — katalog, qidiruv, sitemap, karusel, majburiy tovar faqat chop etilganlarni oladi;
-	coin_item_guard uni yoqib qo'yishga ham yo'l qo'ymaydi).
-	Bir vaqtda ikki so'rov do'konning birinchi coin xaridini qilsa, ikkalasi ham bir xil kod bilan yaratmoqchi bo'ladi:
-	ikkinchisi «allaqachon bor» xatosini oladi — u holda birinchisi yaratganini (qulflab, oxirgi holatda) o'qiymiz."""
-	code = _find_coin_item(shop)
-	if not code:
-		before = len(frappe.local.message_log)
-		frappe.db.savepoint("coin_item")
-		try:
-			code = _create_coin_item(shop)
-		except (frappe.DuplicateEntryError, frappe.UniqueValidationError):
-			frappe.db.rollback(save_point="coin_item")
-			del frappe.local.message_log[before:]  # Frappe'ning «… already exists» xabari mijozga chiqmasin
-			code = _find_coin_item(shop, for_update=True)
-			if not code:
-				raise
-	if frappe.db.get_value("Item", code, "disabled"):
-		frappe.db.set_value("Item", code, "disabled", 0)  # o'chirilgan tovar bilan ERPNext buyurtma yaratmaydi
-	return code
-
-
-def _find_coin_item(shop, for_update=False):
-	return frappe.db.get_value("Item", {"shop": shop, "mp_coin_sovga": 1}, "name", for_update=for_update)
-
-
-def _create_coin_item(shop):
-	from marketplace.permissions import _unique_code
-
-	code = f"{shop}-coin-sovga"
-	if frappe.db.exists("Item", code) and not frappe.db.get_value("Item", code, "mp_coin_sovga"):
-		code = _unique_code(code)  # shu kodli oddiy tovar bor (do'kon o'zi qo'ygan) — unga tegmaymiz
-	item = frappe.get_doc(
-		{
-			"doctype": "Item",
-			"item_code": code,
-			"item_name": COIN_ITEM_NAME,
-			"item_group": _coin_item_group(),
-			"stock_uom": frappe.db.get_single_value("Stock Settings", "stock_uom") or "Nos",
-			"is_stock_item": 0,
-			"include_item_in_manufacturing": 0,
-			"is_published": 0,
-			"shop": shop,
-			"mp_coin_sovga": 1,
-			"description": _("Coin bilan olingan sovg‘alar uchun texnik tovar. Saytda ko‘rinmaydi, o‘chirmang."),
-		}
-	)
-	item.flags.ignore_permissions = True
-	item.insert()
-	return item.name
-
-
-def _coin_item_group():
-	"""Hech bir do'konga tegishli bo'lmagan oxirgi kategoriya (do'kon kategoriyalari daraxtiga aralashmaydi)."""
-	return (
-		frappe.db.get_value("Item Group", {"name": "Services", "is_group": 0})
-		or frappe.db.get_value("Item Group", {"is_group": 0, "shop": ["is", "not set"]}, "name", order_by="lft asc")
-		or frappe.db.get_value("Item Group", {"lft": 1}, "name")
-	)
+# to'lov turi va manbasi «Coin», darhol to'langan va do'konga ko'rinadi. Qatorda — sovg'aning o'z ombor tovari
+# (Coin Tovar.item, coin_ombor.ensure_item), nomi «Termos (30 coin)»: qoldiq odatdagi tovar kabi zaxiraga olinadi,
+# topshirilganda ayriladi, bekor qilinsa bo'shaydi. Eski coin buyurtmalarida — do'konning bitta texnik tovari (ombor tovari
+# emas, mp_coin_tovar bo'sh): u yozuvlar o'zgartirilmaydi.
 
 
 def coin_item_guard(doc, method=None):
-	"""Item validate: texnik coin tovari saytga, karuselga, savatga chiqmaydi, majburiy bo'lmaydi, o'chirilmaydi va
-	ombor tovari bo'lmaydi (aks holda coin buyurtmani topshirish — Delivery Note — qoldiq so'rardi)."""
+	"""Item validate: coin sovg'asi tovari saytga, karuselga, savatga chiqmaydi, majburiy bo'lmaydi va o'chirilmaydi.
+	Coin Tovar'ning tovari — doim ombor tovari (qoldig'i bor); eski texnik tovar — hech qachon (uning buyurtmalarini
+	topshirish — Delivery Note — qoldiq so'ramasin)."""
 	if doc.get("mp_coin_sovga"):
-		for field in ("is_published", "mp_majburiy", "mp_tez_kunda", "mp_savatda", "in_carousel", "disabled", "has_variants",
-		              "is_stock_item"):
+		for field in ("is_published", "mp_majburiy", "mp_tez_kunda", "mp_savatda", "in_carousel", "disabled", "has_variants"):
 			if doc.get(field):
 				doc.set(field, 0)
+		doc.is_stock_item = 1 if doc.get("mp_coin_tovar") else 0
 		doc.is_sales_item = 1
+
+
+def coin_payment_guard(doc, method=None):
+	"""Sales Order validate: «Coin» to'lov turi va manbasi faqat coin xaridida (create_coin_order — flags.mp_coin_flow) yoki
+	avvaldan coin bo'lgan buyurtmada (keyingi saqlash, topshirish, bekor qilish o'zgarmaydi). Qo'lda tanlansa, nusxa yoki
+	amend qilinsa — rad etiladi: bunday buyurtma tushum va KPI'dan tushib qolar, kuryerga «Oladi»siz chiqmas edi."""
+	fields = [f for f in ("payment_method", "order_source") if doc.get(f) == COIN]
+	if not fields or doc.flags.get("mp_coin_flow"):
+		return
+	if not doc.is_new():
+		saved = frappe.db.get_value("Sales Order", doc.name, fields, as_dict=True)
+		if saved and all(saved.get(f) == COIN for f in fields):
+			return
+	frappe.throw(_("Coin to‘lov turi faqat coin sovg‘alari uchun"), title=_("To‘lov turi"))
 
 
 def _last_delivery(shop, customer):
@@ -610,15 +564,15 @@ def _last_delivery(shop, customer):
 	return "Kuryer", address
 
 
-def create_coin_order(shop, customer, phone, tovar_nomi, narx, coin_buyurtma):
+def create_coin_order(shop, customer, phone, tovar_nomi, narx, coin_buyurtma, item_code):
 	"""Coin sovg'asi uchun buyurtma: yaratiladi, submit qilinadi va darhol do'konga «berilgan» (mp_placed = 1).
+	Qator — sovg'aning ombor tovari (item_code, 1 dona, 0 so'm, do'kon ombori): submit qoldiqni zaxiraga oladi.
 	mp_placed submit'dan keyin qo'yiladi: on_submit'dagi «Yangi buyurtma … 0 so'm» xabari va ombor «kam qoldi»
-	tekshiruvi (texnik tovar omborda yo'q — «tugadi» deb yozardi) bu buyurtmaga kerak emas; xabarni
-	_notify_coin_order beradi (coin.sotib_ol hammasi yozilgach chaqiradi). Qaytaradi: Sales Order."""
+	tekshiruvi (Telegram'da odatdagi tovar kabi) bu buyurtmaga kerak emas; xabarni _notify_coin_order beradi
+	(coin.sotib_ol hammasi yozilgach chaqiradi). Qoldiq coin.sotib_ol'da qulf ostida tekshirilgan. Qaytaradi: Sales Order."""
 	shop = frappe.db.get_value("Shop", shop, ["name", "warehouse", "enable_pickup"], as_dict=True)
 	label = f"{tovar_nomi} ({cint(narx)} coin)"
 	with as_system():
-		code = coin_item(shop.name)
 		method, address = _last_delivery(shop, customer)
 		so = frappe.get_doc(
 			{
@@ -642,7 +596,7 @@ def create_coin_order(shop, customer, phone, tovar_nomi, narx, coin_buyurtma):
 				"delivery_address": address,
 				"items": [
 					{
-						"item_code": code,
+						"item_code": item_code,
 						"item_name": label[:140],
 						"description": label,
 						"qty": 1,
@@ -655,6 +609,7 @@ def create_coin_order(shop, customer, phone, tovar_nomi, narx, coin_buyurtma):
 			}
 		)
 		so.flags.ignore_permissions = True
+		so.flags.mp_coin_flow = True  # coin_payment_guard: «Coin» to'lov turi faqat shu yerda
 		so.insert()
 		if flt(so.grand_total):
 			frappe.throw(_("Coin buyurtma summasi 0 bo‘lishi kerak"))

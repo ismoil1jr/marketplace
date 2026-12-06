@@ -124,8 +124,8 @@ def user_has_permission(doc, ptype=None, user=None):
 
 
 def item_query(user=None):
-	"""Do'kon tovarlari. Coin sovg'alarining texnik tovari (orders.coin_item) do'kon xodimlarining ro'yxatlarida
-	ko'rinmaydi — u katalog tovari emas (buyurtma qatoridan ochsa bo'ladi: shop_doc_has_permission)."""
+	"""Do'kon tovarlari. Coin sovg'alarining tovarlari (mp_coin_sovga) do'kon xodimlarining ro'yxatlarida ko'rinmaydi —
+	ular katalog tovari emas, Coin Tovar'da boshqariladi (buyurtma qatoridan ochsa bo'ladi: shop_doc_has_permission)."""
 	cond = shop_query(user, "Item")
 	if cond and cond != NOTHING:
 		cond += " and ifnull(`tabItem`.mp_coin_sovga, 0) = 0"
@@ -338,8 +338,8 @@ def _unique_code(code):
 def item_group_before_insert(doc, method=None):
 	"""Sotuvchi o'zi kategoriya qo'shadi: u faqat shu do'konga tegishli bo'ladi va boshqalarga ko'rinmaydi."""
 	shop = get_user_shop()
-	if not shop:
-		return
+	if not shop or doc.get("mp_coin_guruh"):
+		return  # «Coin sovg‘alari» kategoriyasini coin_ombor.coin_group o'zi to'liq to'ldiradi
 	doc.shop = shop
 	# Yangi kategoriya — oxirgi kategoriya (tovar shunga biriktiriladi). Ichiga kategoriya qo'shilganda
 	# papkaga aylanadi (add_category). ERPNext tovarni faqat papka bo'lmaganiga biriktiradi
@@ -478,6 +478,8 @@ def item_group_validate(doc, method=None):
 	va ulardagi tovarlar uni bosh kategoriyadan oladi (group_fiscal_codes)."""
 	doc.mxik_code = clean_mxik(doc.get("mxik_code"))
 	doc.package_code = re.sub(r"\s", "", doc.get("package_code") or "")
+	if doc.get("mp_coin_guruh"):
+		return  # coin sovg'alari sotilmaydi (chop etilmaydi, chek yo'q) — MXIK kerak emas
 	if not doc.is_new() and cint(doc.is_group) and doc.has_value_changed("is_group"):
 		items = frappe.db.count("Item", {"item_group": doc.name, "variant_of": ["is", "not set"]}) or frappe.db.count("Item", {"item_group": doc.name})
 		if items:
@@ -503,13 +505,16 @@ def item_group_on_update(doc, method=None):
 
 
 def item_group_query(user=None):
-	"""Sotuvchi faqat o'z do'koni kategoriyalarini (va daraxt ildizini) ko'radi."""
+	"""Sotuvchi faqat o'z do'koni kategoriyalarini (va daraxt ildizini) ko'radi. «Coin sovg‘alari» kategoriyasi
+	(coin_ombor.coin_group) — yo'q: unga oddiy tovar qo'yilmaydi, coin sovg'alari Coin Tovar'da boshqariladi."""
 	if _no_shop_access(user):
 		return "`tabItem Group`.lft = 1"
 	shop = get_user_shop(user)
 	if not shop:
 		return ""
-	return "(`tabItem Group`.shop = {0} or `tabItem Group`.lft = 1)".format(frappe.db.escape(shop))
+	return "(`tabItem Group`.shop = {0} and ifnull(`tabItem Group`.mp_coin_guruh, 0) = 0 or `tabItem Group`.lft = 1)".format(
+		frappe.db.escape(shop)
+	)
 
 
 @frappe.whitelist()

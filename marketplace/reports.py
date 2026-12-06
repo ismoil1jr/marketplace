@@ -552,21 +552,25 @@ def get_month_summary(month=None, shop=None):
 
 def _purchases(shop, start, end):
 	"""Davrdagi kirim hujjatlari (Material Receipt): nechta hujjat, nechta dona, jami olish summasi.
-	unpriced — narxsiz kirgan donalar (narx majburiy bo'lishidan oldingi eski kirimlar): chiqimga qo'shilmagan."""
+	unpriced — narxsiz kirgan donalar (narx majburiy bo'lishidan oldingi eski kirimlar): chiqimga qo'shilmagan.
+	Tekin kelgan coin sovg'asi (narxsiz kirim — coin_ombor.kirim) «eski narxsiz kirim» emas: unpriced'ga kirmaydi."""
 	warehouses = _shop_warehouses(shop)
 	if not warehouses:
 		return {"receipts": 0, "qty": 0.0, "amount": 0.0, "unpriced": 0.0}
 	se = frappe.qb.DocType("Stock Entry")
 	sed = frappe.qb.DocType("Stock Entry Detail")
+	item = frappe.qb.DocType("Item")
 	row = (
 		frappe.qb.from_(sed)
 		.join(se)
 		.on(sed.parent == se.name)
+		.left_join(item)
+		.on(item.name == sed.item_code)
 		.select(
 			Count(se.name).distinct().as_("receipts"),
 			Sum(sed.transfer_qty).as_("qty"),
 			Sum(sed.basic_amount).as_("amount"),
-			Sum(Case().when(sed.basic_rate == 0, sed.transfer_qty).else_(0)).as_("unpriced"),
+			Sum(Case().when((sed.basic_rate == 0) & (IfNull(item.mp_coin_sovga, 0) == 0), sed.transfer_qty).else_(0)).as_("unpriced"),
 		)
 		.where(se.docstatus == 1)
 		.where(se.purpose == "Material Receipt")

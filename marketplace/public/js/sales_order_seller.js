@@ -1,6 +1,7 @@
 // Sotuvchi uchun buyurtma formasi: kerakli 3 ta amal tepada turadi.
 frappe.ui.form.on("Sales Order", {
 	refresh(frm) {
+		hide_coin_option(frm);
 		const is_seller =
 			!!frappe.boot.marketplace_shop /* sotuvchi yoki do'kon panelidagi admin */;
 		// Coin bilan olingan sovg'a: hamma (admin ham) tepada ko'rsin — «Coin bilan olingan: 30 coin · CB-00012»
@@ -13,6 +14,17 @@ frappe.ui.form.on("Sales Order", {
 		setTimeout(() => seller_buttons(frm), 0);
 	},
 });
+
+// «Coin» to'lov turi va manbasi faqat coin sovg'asi buyurtmasida (coin.sotib_ol): qo'lda tanlanmaydi — ro'yxatda ko'rinmaydi
+// (server ham rad etadi: orders.coin_payment_guard). Coin buyurtmaning o'zida qiymat o'zgarmay ko'rinib turadi.
+function hide_coin_option(frm) {
+	for (const field of ["payment_method", "order_source"]) {
+		if (frm.doc[field] === "Coin") continue;
+		const df = frappe.meta.get_docfield("Sales Order", field, frm.doc.name);
+		const options = (df?.options || "").split("\n");
+		if (options.includes("Coin")) frm.set_df_property(field, "options", options.filter((o) => o !== "Coin").join("\n"));
+	}
+}
 
 function seller_buttons(frm) {
 	frm.clear_custom_buttons();

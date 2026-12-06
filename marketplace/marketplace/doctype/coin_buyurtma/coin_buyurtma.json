@@ -89,7 +89,9 @@
    "fieldtype": "Link",
    "label": "Murojaat",
    "read_only": 1,
-   "options": "Murojaat"
+   "options": "Murojaat",
+   "depends_on": "murojaat",
+   "description": "Eski yozuvlar uchun: yangi coin xaridlari murojaat yaratmaydi — ish «Buyurtmalar»da"
   },
   {
    "fieldname": "sales_order",
@@ -104,7 +106,7 @@
  ],
  "in_create": 1,
  "links": [],
- "modified": "2026-12-06 19:00:00.000000",
+ "modified": "2026-12-06 22:00:00.000000",
  "modified_by": "Administrator",
  "module": "Marketplace",
  "name": "Coin Buyurtma",

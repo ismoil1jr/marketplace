@@ -364,7 +364,7 @@ def item_tovar_id(doc, method=None):
 	"""Item.validate: Tovar ID — do'kon ichida takrorlanmaydigan qisqa raqam (variantda yo'q). Bo'sh bo'lsa — keyingisi."""
 	if not frappe.get_meta("Item").has_field("mp_tovar_id"):
 		return
-	# Coin sovg'alarining texnik tovari (orders.coin_item) — katalog tovari emas: Sheets/Instagram lidlari unga tushmasin
+	# Coin sovg'alarining tovarlari (mp_coin_sovga, coin_ombor) — katalog tovari emas: Sheets/Instagram lidlari unga tushmasin
 	if doc.variant_of or not doc.shop or doc.get("mp_coin_sovga"):
 		doc.mp_tovar_id = 0
 		return
@@ -388,7 +388,7 @@ def _next_tovar_id(shop):
 
 def fill_tovar_ids():
 	"""after_migrate: Tovar ID'si yo'q tovarlarga (eski tovarlar) — qo'shilgan tartibida keyingi raqam."""
-	# Coin sovg'alarining texnik tovarida Tovar ID bo'lmaydi (item_tovar_id)
+	# Coin sovg'alarining tovarlarida Tovar ID bo'lmaydi (item_tovar_id)
 	frappe.db.sql("update `tabItem` set mp_tovar_id = 0 where ifnull(mp_coin_sovga, 0) = 1 and ifnull(mp_tovar_id, 0) != 0")
 	for shop in frappe.get_all("Shop", pluck="name"):
 		rows = frappe.db.sql(

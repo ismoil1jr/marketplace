@@ -29,9 +29,12 @@ def service_item(shop):
 	code = f"{shop}-t1-sinov-xizmat"
 	if frappe.db.exists("Item", code):
 		return code
+	group = frappe.db.get_value("Item Group", {"is_group": 0, "shop": shop, "mp_coin_guruh": 0}, "name") or frappe.db.get_value(
+		"Item Group", {"is_group": 0, "shop": ["is", "not set"]}, "name"
+	)
 	item = frappe.get_doc(
 		{
-			"doctype": "Item", "item_code": code, "item_name": "T1 sinov xizmati", "item_group": orders._coin_item_group(),
+			"doctype": "Item", "item_code": code, "item_name": "T1 sinov xizmati", "item_group": group,
 			"stock_uom": frappe.db.get_single_value("Stock Settings", "stock_uom") or "Nos", "is_stock_item": 0,
 			"include_item_in_manufacturing": 0, "is_published": 0, "shop": shop,
 		}

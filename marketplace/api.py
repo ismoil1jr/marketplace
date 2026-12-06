@@ -139,7 +139,8 @@ def receipt_pdf(order):
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 @rate_limit(limit=20, seconds=600)
 def coin_ol(shop, tovar):
-	return coin.sotib_ol(_require_customer().customer, storefront.get_shop(shop).name, tovar)
+	"""Coin bilan sovg'a olish. Bir vaqtdagi xaridlar to'qnashsa — qayta tekshiriladi (coin.sotib_ol_sorov)."""
+	return coin.sotib_ol_sorov(_require_customer().customer, storefront.get_shop(shop).name, tovar)
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])

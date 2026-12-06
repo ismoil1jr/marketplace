@@ -49,7 +49,9 @@ def bootstrap(shop=None):
 	s.initials = "".join(w[0] for w in s.shop_name.split()[:2]).upper()
 	s.url = f"/s/{shop}"
 	# Faqat shu do'kon kategoriyalari (boshqa do'konlarniki ko'rinmaydi)
-	groups = frappe.get_all("Item Group", filters={"is_group": 0, "shop": shop}, fields=["name", "parent_item_group"], order_by="lft")
+	groups = frappe.get_all(
+		"Item Group", filters={"is_group": 0, "shop": shop, "mp_coin_guruh": 0}, fields=["name", "parent_item_group"], order_by="lft"
+	)
 	# Faqat shu do'kon ranglari (yon menyu → Ranglar)
 	colors = [{"value": c.rang_nomi, "hex": c.hex} for c in shop_colors(shop)]
 	sizes = frappe.get_all("Item Attribute Value", filters={"parent": SIZE_ATTR}, pluck="attribute_value", order_by="idx")
@@ -69,7 +71,7 @@ def list_products(shop=None):
 	warehouse = frappe.db.get_value("Shop", shop, "warehouse")
 	items = frappe.get_all(
 		"Item",
-		# Coin sovg'alarining texnik tovari (orders.coin_item) — katalog tovari emas: ro'yxatda «narx yo'q, MXIK yo'q» bo'lib chiqmasin
+		# Coin sovg'alarining tovarlari (mp_coin_sovga, coin_ombor) — katalog tovari emas: ro'yxatda «narx yo'q, MXIK yo'q» bo'lib chiqmasin
 		filters={"shop": shop, "variant_of": ["is", "not set"], "disabled": 0, "item_code": ["not like", "%smoke-test%"], "mp_coin_sovga": 0},
 		fields=["name", "item_name", "item_group", "image", "is_published", "has_variants", "mxik_code", "modified"],
 		order_by="modified desc",
@@ -220,7 +222,7 @@ def _own_item(code, shop):
 		raise frappe.PermissionError(_("Bu tovar sizning do'koningizga tegishli emas"))
 	if item.get("mp_coin_sovga"):
 		# Ko'rish, saqlash, saytga chiqarish, arxivlash — hech biri: u faqat coin buyurtmalar qatori uchun
-		raise frappe.PermissionError(_("Bu — coin sovg‘alari uchun texnik tovar, uni o‘zgartirib bo‘lmaydi"))
+		raise frappe.PermissionError(_("Bu — coin sovg‘asining ombor tovari: uni «Coin Tovar» oynasida o‘zgartiring (nomi, rasmi, kirim)"))
 	return item
 
 
