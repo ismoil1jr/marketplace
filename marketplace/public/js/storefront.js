@@ -1809,18 +1809,67 @@
 		render();
 	}
 
-	// ---------- Tovar sahifasidagi sharhlar: «Yana ko'rsatish» ----------
-	// Belgilash: macros.html review_block(). Kartalar faqat <template> nusxasi + textContent bilan to'ldiriladi (innerHTML yo'q) —
-	// sharh matnidagi <b>...</b> kabi belgilar sahifaga tag bo'lib tushmaydi.
-	function initProductReviews() {
-		const root = $("[data-sharhlar]");
+	// ---------- Tovar sahifasidagi sharhlar karuseli (macros.html review_block) ----------
+	// Telefonda barmoq bilan suriladi (scroll-snap); sichqonchali qurilmada strelkalar bir karta qadamida suradi.
+	function initReviewCarousel() {
+		const track = $("[data-rcarousel]");
+		if (!track) return;
+		const nav = $("[data-rnav]");
+		const prev = $('[data-rstep="-1"]');
+		const next = $('[data-rstep="1"]');
+		const calm = matchMedia("(prefers-reduced-motion: reduce)");
+		const sync = () => {
+			const max = track.scrollWidth - track.clientWidth;
+			if (nav) nav.hidden = max <= 2;
+			if (prev) prev.disabled = track.scrollLeft <= 2;
+			if (next) next.disabled = track.scrollLeft >= max - 2;
+		};
+		const step = (dir) => {
+			const card = track.firstElementChild;
+			if (!card) return;
+			const gap = parseFloat(getComputedStyle(track).columnGap) || 12;
+			track.scrollBy({ left: dir * (card.offsetWidth + gap), behavior: calm.matches ? "auto" : "smooth" });
+		};
+		[prev, next].forEach((btn) => btn && btn.addEventListener("click", () => step(Number(btn.dataset.rstep))));
+		let raf = 0;
+		track.addEventListener("scroll", () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(sync); }, { passive: true });
+		if ("ResizeObserver" in window) new ResizeObserver(sync).observe(track); else window.addEventListener("resize", sync);
+		sync();
+	}
+
+	// ---------- «Barcha sharhlar» sahifasi (www/storefront/sharhlar.html) ----------
+	// Filtr va tartib havolada (server chizadi). Bu yerda: «Yana ko'rsatish» keyingi sahifani qo'shadi, saralash tanlansa
+	// forma yuboriladi, tanlangan chip ko'rinishga suriladi, yopishqoq panel tepa panel ostida turadi.
+	// Kartalar faqat <template> nusxasi + textContent bilan to'ldiriladi (innerHTML yo'q) — sharh matnidagi <b> tag bo'lmaydi.
+	function initReviewsPage() {
+		const root = $("[data-rpage]");
 		if (!root) return;
+		const top = $(".sf-top");
+		const bar = $("[data-rbar]", root);
+		const setTop = () => root.style.setProperty("--rtop", `${top ? top.offsetHeight : 64}px`);
+		setTop();
+		window.addEventListener("resize", setTop);
+		if (bar) {
+			const sentinel = document.createElement("div");
+			sentinel.setAttribute("aria-hidden", "true");
+			bar.before(sentinel);
+			if ("IntersectionObserver" in window) {
+				new IntersectionObserver(([e]) => bar.classList.toggle("is-stuck", !e.isIntersecting && e.boundingClientRect.top < 0),
+					{ rootMargin: `-${top ? top.offsetHeight : 64}px 0px 0px 0px` }).observe(sentinel);
+			}
+			const chips = $("[data-rchips]", bar);
+			const active = chips && $(".is-active", chips);
+			if (active) chips.scrollLeft = Math.max(active.offsetLeft - 16, 0);
+			const sort = $("[data-rsort] select", bar);
+			if (sort) sort.addEventListener("change", () => sort.form.submit());
+		}
+
 		const list = $("[data-sr-list]", root);
 		const tpl = $("[data-sr-tpl]", root);
 		const more = $("[data-sr-more]", root);
 		const err = $("[data-sr-err]", root);
 		if (!more || !tpl) return;
-		const total = Number(root.dataset.total) || 0;
+		let total = Number(root.dataset.total) || 0;
 
 		const card = (r) => {
 			const node = tpl.content.firstElementChild.cloneNode(true);
@@ -1842,10 +1891,12 @@
 			more.disabled = true;
 			err.hidden = true;
 			try {
-				const q = `sharhlar?shop=${encodeURIComponent(SF.shop)}&item=${encodeURIComponent(root.dataset.item)}&start=${list.children.length}`;
-				const res = await api(q, null, "GET");
+				const p = new URLSearchParams({ shop: SF.shop, item: root.dataset.item, start: list.children.length, tartib: root.dataset.tartib || "yangi" });
+				if (root.dataset.baho) p.set("baho", root.dataset.baho);
+				const res = await api(`sharhlar?${p}`, null, "GET");
 				const rows = (res && res.sharhlar) || [];
 				rows.forEach((r) => list.appendChild(card(r)));
+				if (res && Number.isFinite(res.royxat_soni)) total = res.royxat_soni;
 				if (!rows.length || list.children.length >= total) more.hidden = true;
 			} catch (e) {
 				err.textContent = "Sharhlarni yuklab bo‘lmadi. Qayta urinib ko‘ring.";
@@ -2150,7 +2201,8 @@
 	initTabs();
 	initReviews();
 	initCoin();
-	initProductReviews();
+	initReviewCarousel();
+	initReviewsPage();
 	initPayment();
 	initAddressEdit();
 

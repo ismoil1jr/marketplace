@@ -37,9 +37,10 @@
 {# Besh yulduz: n tasi to'la (ikonka #i-star; to'lasi --star rangida) #}
 {% macro stars(n, cls="") %}{% autoescape true %}<span class="sf-stars {{ cls }}" role="img" aria-label="{{ n }} / 5">{% for i in range(1, 6) %}<svg class="{{ 'is-on' if i <= n else '' }}" aria-hidden="true"><use href="#i-star"/></svg>{% endfor %}</span>{% endautoescape %}{% endmacro %}
 
-{# Bitta sharh kartasi. tpl=True: «Yana ko'rsatish» uchun bo'sh qolip (JS faqat textContent bilan to'ldiradi) #}
-{% macro review_card(r, tpl=False) %}{% autoescape true %}
-<article class="sf-rcard">
+{# Bitta sharh kartasi. tpl=True: «Yana ko'rsatish» uchun bo'sh qolip (JS faqat textContent bilan to'ldiradi).
+   clamp=True: tovar sahifasi karuselida matn 4 qator, do'kon javobi 2 qator bilan qisqartiriladi #}
+{% macro review_card(r, tpl=False, clamp=False) %}{% autoescape true %}
+<article class="sf-rcard{{ ' sf-rcard--clamp' if clamp else '' }}">
 	<header class="sf-rcard__head">
 		<span class="sf-rcard__ava" aria-hidden="true" data-sr-ava>{{ (r.ism or "M")[:1] | upper }}</span>
 		<div class="sf-rcard__who">
@@ -58,35 +59,36 @@
 </article>
 {% endautoescape %}{% endmacro %}
 
-{# Tovar sahifasidagi sharhlar: katta o'rtacha, 5→1 taqsimot, sharh kartalari, «Yana ko'rsatish» (storefront.js initProductReviews).
-   Sharhsiz tovarda hech narsa chiqmaydi. sharh — sharh.tovar_sharhlari() natijasi (matnlari oddiy, ekranlanmagan) #}
-{% macro review_block(sharh, item) %}{% autoescape true %}
-{% if sharh and sharh.soni %}
-<section class="sf-reviews" id="sharhlar" data-sharhlar data-item="{{ item }}" data-total="{{ sharh.soni }}">
-	<h2 class="sf-h2">Sharhlar <span class="sf-muted">{{ sharh.soni }}</span></h2>
-	<div class="sf-rsum">
-		<div class="sf-rsum__score">
-			<strong>{{ sharh.ortacha }}</strong>
+{# «Barcha sharhlar» sahifasidagi karta: qisqartirilmaydi #}
+{% macro review_page_card(r, tpl=False) %}{% autoescape true %}{{ review_card(r, tpl, False) }}{% endautoescape %}{% endmacro %}
+
+{# Tovar sahifasidagi sharhlar — Tavsifdan OLDIN (Uzum kabi): katta o'rtacha + yulduz + «N ta sharh», so'nggi sharhlar karuseli
+   (noutbukda 2 ta karta va strelkalar, telefonda surish), «Barcha sharhlarni ko'rish» tugmasi. Sharhsiz — bitta qisqa qator.
+   sharh — sharh.tovar_sharhlari() natijasi (matnlari oddiy, ekranlanmagan); base — /s/<do'kon>. Karusel: storefront.js initReviewCarousel #}
+{% macro review_block(sharh, item, base) %}{% autoescape true %}
+{% set all_url = base ~ "/sharhlar/" ~ (item | urlencode) %}
+<section class="sf-reviews" id="sharhlar" aria-labelledby="sharhlar-h">
+	<h2 class="sf-sr-only" id="sharhlar-h">Sharhlar</h2>
+	{% if sharh and sharh.soni %}
+	<div class="sf-rhead">
+		<a class="sf-rhead__sum" href="{{ all_url }}">
+			<strong>{{ ('%.1f' | format(sharh.ortacha)) | replace('.', ',') }}</strong>
 			{{ stars((sharh.ortacha + 0.5) | int) }}
-			<small>{{ sharh.soni }} ta sharh</small>
+			<span>{{ sharh.soni }} ta sharh</span>
+		</a>
+		<div class="sf-rnav" data-rnav hidden>
+			<button type="button" class="sf-round sf-rnav__btn sf-rnav__btn--prev" data-rstep="-1" aria-label="Oldingi sharhlar"><svg aria-hidden="true"><use href="#i-back"/></svg></button>
+			<button type="button" class="sf-round sf-rnav__btn sf-rnav__btn--next" data-rstep="1" aria-label="Keyingi sharhlar"><svg aria-hidden="true"><use href="#i-back"/></svg></button>
 		</div>
-		<ul class="sf-rbars" aria-label="Baholar taqsimoti">
-			{% for n in [5, 4, 3, 2, 1] %}
-			{% set c = sharh.taqsimot[n] or 0 %}
-			<li><span>{{ n }}</span><svg aria-hidden="true"><use href="#i-star"/></svg><i><b style="width: {{ (c * 100 / sharh.soni) | round(1) }}%"></b></i><em>{{ c }}</em></li>
-			{% endfor %}
-		</ul>
 	</div>
-	<div class="sf-rlist" data-sr-list>
-		{% for r in sharh.sharhlar %}{{ review_card(r) }}{% endfor %}
+	<div class="sf-rcarousel" data-rcarousel tabindex="0" role="region" aria-label="So‘nggi sharhlar">
+		{% for r in sharh.sharhlar %}{{ review_card(r, False, True) }}{% endfor %}
 	</div>
-	<template data-sr-tpl>{{ review_card({"ism": "", "sana": "", "baho": 0, "matn": "", "javob": ""}, true) }}</template>
-	<p class="sf-rerr" data-sr-err role="alert" hidden></p>
-	{% if sharh.soni > (sharh.sharhlar | length) %}
-	<button class="sf-btn sf-rmore" type="button" data-sr-more>Yana ko‘rsatish</button>
+	<a class="sf-btn sf-rall" href="{{ all_url }}">Barcha sharhlarni ko‘rish ({{ sharh.soni }})</a>
+	{% else %}
+	<p class="sf-rempty"><svg aria-hidden="true"><use href="#i-star"/></svg>Hali sharh yo‘q — xarid qilib, birinchi bo‘lib baho bering</p>
 	{% endif %}
 </section>
-{% endif %}
 {% endautoescape %}{% endmacro %}
 
 {% macro shop_avatar(shop, cls="") %}{% autoescape true %}

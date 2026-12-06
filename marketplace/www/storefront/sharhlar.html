@@ -1,0 +1,81 @@
+{% extends "marketplace/templates/storefront/base.html" %}
+
+{% from "marketplace/templates/storefront/macros.html" import shop_top, review_page_card, stars %}
+
+{% block title %}{% autoescape true %}{{ product.name }} — sharhlar{% endautoescape %}{% endblock %}
+{% block body_class %}page-sharhlar layout-{{ shop.layout }}{% endblock %}
+
+{% block content %}{% autoescape true %}
+{{ shop_top(shop, base, customer, on_catalog=False) }}
+<main class="sf-rpage" data-rpage data-item="{{ product.code }}" data-baho="{{ baho or '' }}" data-tartib="{{ tartib }}"
+	data-total="{{ sharh.royxat_soni }}" data-empty-text="Hozircha sharh yo‘q">
+	<a class="sf-rprod" href="{{ base }}/p/{{ product.code | urlencode }}">
+		<span class="sf-rprod__img">{% if product.thumb %}<img src="{{ product.thumb }}" alt="" width="64" height="80" decoding="async">{% else %}<svg aria-hidden="true"><use href="#i-image"/></svg>{% endif %}</span>
+		<span class="sf-rprod__text">
+			<b>{{ product.name }}</b>
+			<span class="sf-rprod__price">{% if product.price and not product.no_price %}{{ fmt_sum(product.price) }}{% if product.price_from %}dan{% endif %}{% endif %}</span>
+			<small>Tovarga qaytish</small>
+		</span>
+		<svg class="sf-rprod__arrow" aria-hidden="true"><use href="#i-back"/></svg>
+	</a>
+
+	<h1 class="sf-rpage__title">Sharhlar</h1>
+
+	{% if sharh.soni %}
+	<section class="sf-rsum" aria-label="Umumiy baho">
+		<div class="sf-rsum__score">
+			<strong>{{ ('%.1f' | format(sharh.ortacha)) | replace('.', ',') }}</strong>
+			{{ stars((sharh.ortacha + 0.5) | int) }}
+			<small>{{ sharh.soni }} ta sharh</small>
+		</div>
+		<ul class="sf-rbars" aria-label="Baholar taqsimoti">
+			{% for n in [5, 4, 3, 2, 1] %}
+			{% set c = sharh.taqsimot[n] or 0 %}
+			<li>
+				{% if c %}<a href="{{ bar_href[n] }}" class="{{ 'is-active' if baho == n else '' }}" aria-label="{{ n }} yulduzli sharhlar: {{ c }} ta">{% else %}<span class="sf-rbars__row" aria-hidden="true">{% endif %}
+					<span>{{ n }}</span><svg aria-hidden="true"><use href="#i-star"/></svg><i><b style="width: {{ (c * 100 / sharh.soni) | round(1) }}%"></b></i><em>{{ c }}</em>
+				{% if c %}</a>{% else %}</span>{% endif %}
+			</li>
+			{% endfor %}
+		</ul>
+	</section>
+
+	<div class="sf-rbar" data-rbar>
+		<form class="sf-rsort" method="get" action="{{ base }}/sharhlar/{{ product.code | urlencode }}" data-rsort>
+			{% if baho %}<input type="hidden" name="baho" value="{{ baho }}">{% endif %}
+			<label class="sf-rsort__label"><span class="sf-sr-only">Saralash</span>
+				<select name="tartib" aria-label="Saralash">
+					{% for t in tartiblar %}<option value="{{ t.value }}"{{ ' selected' if t.value == tartib else '' }}>{{ t.label }}</option>{% endfor %}
+				</select>
+			</label>
+			<noscript><button class="sf-btn sf-btn--ghost" type="submit">Qo‘llash</button></noscript>
+		</form>
+		<nav class="sf-rchips" aria-label="Baho bo‘yicha filtr" data-rchips>
+			{% for c in chips %}
+			{% if c.soni or c.active %}
+			<a class="sf-rchip{{ ' is-active' if c.active else '' }}" href="{{ c.href }}"{% if c.active %} aria-current="true"{% endif %}>{{ c.label }}<small>{{ c.soni }}</small></a>
+			{% else %}
+			<span class="sf-rchip is-off" aria-disabled="true">{{ c.label }}<small>0</small></span>
+			{% endif %}
+			{% endfor %}
+		</nav>
+	</div>
+	{% endif %}
+
+	<div class="sf-rlist sf-rlist--page" data-sr-list aria-live="polite">
+		{% for r in sharh.sharhlar %}{{ review_page_card(r) }}{% endfor %}
+	</div>
+	<template data-sr-tpl>{{ review_page_card({"ism": "", "sana": "", "baho": 0, "matn": "", "javob": ""}, true) }}</template>
+
+	{% if not sharh.soni %}
+	<p class="sf-rempty sf-rempty--page"><svg aria-hidden="true"><use href="#i-star"/></svg>Hali sharh yo‘q — xarid qilib, birinchi bo‘lib baho bering</p>
+	{% elif not sharh.sharhlar %}
+	<p class="sf-rempty sf-rempty--page">Bu baho bo‘yicha sharh yo‘q. <a href="{{ clear_href }}">Barcha baholar</a></p>
+	{% endif %}
+
+	<p class="sf-rerr" data-sr-err role="alert" hidden></p>
+	{% if sharh.royxat_soni > (sharh.sharhlar | length) %}
+	<button class="sf-btn sf-rmore" type="button" data-sr-more>Yana ko‘rsatish</button>
+	{% endif %}
+</main>
+{% endautoescape %}{% endblock %}

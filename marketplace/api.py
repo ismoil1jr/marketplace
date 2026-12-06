@@ -6,6 +6,7 @@ URL: /api/method/marketplace.api.<funksiya>
 import json
 
 import frappe
+from frappe import _
 from frappe.rate_limiter import rate_limit
 from frappe.utils import cint
 
@@ -160,10 +161,17 @@ def sharh_tahrirlash(shop, name, baho, matn=""):
 	return sharh.tahrirlash(_require_customer().customer, storefront.get_shop(shop).name, name, baho, matn)
 
 
+SHARH_SAHIFA = 20
+
+
 @frappe.whitelist(allow_guest=True, methods=["GET"])
 @rate_limit(limit=120, seconds=60)
-def sharhlar(shop, item, start=0):
-	return sharh.tovar_sharhlari(storefront.get_shop(shop).name, item, cint(start))
+def sharhlar(shop, item, start=0, baho=None, tartib=None):
+	"""«Barcha sharhlar» sahifasida «Yana ko'rsatish»: faqat o'qiydi, do'kon bilan cheklangan, matn oddiy (HTML emas)."""
+	shop = storefront.get_shop(shop).name
+	if not frappe.db.exists("Item", {"name": item, "shop": shop, "is_published": 1, "disabled": 0}):
+		frappe.throw(_("Mahsulot topilmadi"), frappe.DoesNotExistError)
+	return sharh.tovar_sharhlari(shop, item, cint(start), SHARH_SAHIFA, baho, tartib)
 
 
 def _require_customer():

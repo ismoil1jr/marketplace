@@ -156,8 +156,24 @@ def tahrirlash(customer, shop, name, baho, matn):
 	return TAHRIR_LIMIT - doc.tahrir_soni
 
 
-def tovar_sharhlari(shop, item, start=0, limit=10):
-	filters = {"shop": shop, "item": item, "holat": CHOP}
+TARTIB = {
+	"yangi": "creation desc, name desc",
+	"yuqori": "baho desc, creation desc, name desc",
+	"past": "baho asc, creation desc, name desc",
+}
+SAHIFA_MAX = 50
+
+
+def normallash(baho, tartib):
+	"""So'rov parametrlari: yaroqsiz qiymat xato bermaydi — standartga (hammasi, eng yangi) qaytadi."""
+	n = cint(baho) if isinstance(baho, (int, str)) and not isinstance(baho, bool) else 0
+	return (n if 1 <= n <= 5 else None), (tartib if isinstance(tartib, str) and tartib in TARTIB else "yangi")
+
+
+def tovar_sharhlari(shop, item, start=0, limit=10, baho=None, tartib="yangi"):
+	"""Bir tovarning chop etilgan sharhlari. soni/ortacha/taqsimot doim butun tovar bo'yicha (filtrdan mustaqil),
+	royxat_soni — filtrga mos sharhlar soni (sahifalash uchun)."""
+	baho, tartib = normallash(baho, tartib)
 	counts = dict(
 		frappe.db.sql(
 			"select baho, count(*) from `tabTovar Sharhi` where shop=%s and item=%s and holat=%s group by baho",
@@ -169,15 +185,18 @@ def tovar_sharhlari(shop, item, start=0, limit=10):
 	ortacha = round(sum(b * n for b, n in taqsimot.items()) / soni, 1) if soni else 0.0
 	rows = frappe.get_all(
 		"Tovar Sharhi",
-		filters=filters,
+		filters={"shop": shop, "item": item, "holat": CHOP, **({"baho": baho} if baho else {})},
 		fields=["mijoz_ismi", "creation", "baho", "matn", "javob"],
-		order_by="creation desc",
-		start=max(cint(start), 0),
-		limit=max(min(cint(limit), 50), 1),
+		order_by=TARTIB[tartib],
+		offset=max(cint(start), 0),
+		limit=max(min(cint(limit), SAHIFA_MAX), 1),
 	)
 	return {
 		"ortacha": ortacha,
 		"soni": soni,
+		"royxat_soni": taqsimot[baho] if baho else soni,
+		"baho": baho,
+		"tartib": tartib,
 		"taqsimot": taqsimot,
 		"sharhlar": [
 			{"ism": r.mijoz_ismi, "sana": _sana(r.creation), "baho": r.baho, "matn": _oddiy(r.matn), "javob": _oddiy(r.javob)}

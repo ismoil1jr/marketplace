@@ -56,7 +56,7 @@
 	<section class="sf-sheet">
 		<h1>{{ product.name }}</h1>
 		{% if sharh and sharh.soni %}
-		<a class="sf-rating" href="#sharhlar">{{ stars((sharh.ortacha + 0.5) | int) }}<span><b>{{ sharh.ortacha }}</b> · {{ sharh.soni }} ta sharh</span></a>
+		<a class="sf-rating" href="#sharhlar">{{ stars((sharh.ortacha + 0.5) | int) }}<span><b>{{ ('%.1f' | format(sharh.ortacha)) | replace('.', ',') }}</b> · {{ sharh.soni }} ta sharh</span></a>
 		{% endif %}
 		<div class="sf-sheet__price">
 			<strong data-price-now="{{ product.price }}">{% if product.price %}{{ fmt_sum(product.price) }}{% if product.price_from %}dan{% endif %}{% else %}Narxi tez kunda{% endif %}</strong>
@@ -112,15 +112,15 @@
 		</div>
 	</section>
 
+	{# Uzum kabi: sharhlar Tavsifdan OLDIN — noutbukda galereya tagida (chapda), telefonda ma'lumot bloki ostida #}
+	{{ review_block(sharh, product.code, base) }}
+
 	{% if product.description %}
 	<section class="sf-about">
 		<h2 class="sf-h2 sf-about__title">Tavsif</h2>
 		<div class="sf-desc">{{ product.description }}</div>
 	</section>
 	{% endif %}
-
-	{# Sharhlar .sf-product ichida (grid-area reviews): noutbukda chapda Tavsif tagida, buy-box yonida; telefonda Tavsifdan keyin #}
-	{{ review_block(sharh, product.code) }}
 </div>
 
 {% if related %}

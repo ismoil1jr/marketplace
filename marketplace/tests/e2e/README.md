@@ -13,3 +13,4 @@ Skriptlar o'z test mijozini yaratadi va oxirida tozalaydi. Demo ma'lumot: `cart_
 | `review_thanks.py` | sharhdan keyin «Rahmat» kartasi ko'rinadi (oxirgi karta, 390px ham) va fokus oladi |
 | `side_cart.py` | yon savatda «Savat bo'sh» + soni birga chiqmaydi (variant boshqa oynada qo'shilsa, `?cart=` havola) |
 | `coin_gallery.py` | coin tovar galereyasi: har rasmga alt, «2/3» hisoblagich, tez bosish rasm o'tkazmaydi, klaviatura, o'lcham o'zgarishi |
+| `reviews_page.py` | tovar sahifasida sharhlar karuseli Tavsifdan oldin (strelkalar/surish), «Barcha sharhlar» sahifasi: filtr, tartib, URL, orqaga, «Yana ko'rsatish»; 4 o'lchamda |
