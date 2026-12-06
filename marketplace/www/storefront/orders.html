@@ -15,13 +15,24 @@
 		{{ profile_side(base, me, initials, "orders", active_count, desk_only=True) }}
 		<section class="pf-content">
 			<h1 class="pf-title">Buyurtmalarim</h1>
-			{# Uzum kabi: «Barcha buyurtmalar» va «Aktiv». Barchada bekor qilingan va topshirilganlar ham (storefront.js initOrderTabs) #}
+			{# Uzum kabi: avval «Aktiv», keyin «Barcha buyurtmalar» (#barchasi). Barchada bekor qilingan va topshirilganlar ham (storefront.js initOrderTabs) #}
 			<div class="pf-tabs" role="tablist" aria-label="Buyurtmalar" data-order-tabs>
-				<button type="button" role="tab" id="tab-all" aria-controls="panel-all" aria-selected="true" data-tab="all">Barcha buyurtmalar<small>{{ all_orders | length }}</small></button>
-				<button type="button" role="tab" id="tab-active" aria-controls="panel-active" aria-selected="false" data-tab="active">Aktiv<small>{{ active | length }}</small></button>
+				<button type="button" role="tab" id="tab-active" aria-controls="panel-active" aria-selected="true" data-tab="active">Aktiv<small>{{ active | length }}</small></button>
+				<button type="button" role="tab" id="tab-all" aria-controls="panel-all" aria-selected="false" data-tab="all">Barcha buyurtmalar<small>{{ all_orders | length }}</small></button>
 			</div>
 
-			<section id="panel-all" role="tabpanel" aria-labelledby="tab-all" data-tab-panel="all">
+			<section id="panel-active" role="tabpanel" aria-labelledby="tab-active" data-tab-panel="active">
+				{% if active %}
+				<div class="sf-orows">{% for o in active %}{{ order_row(o, base) }}{% endfor %}</div>
+				{% else %}
+				<div class="pf-card pf-empty">
+					<span class="pf-empty__icon" aria-hidden="true"><svg><use href="#i-box"/></svg></span>
+					<p>Hozir aktiv buyurtma yo‘q. Topshirilgan va bekor qilinganlari «Barcha buyurtmalar»da.</p>
+				</div>
+				{% endif %}
+			</section>
+
+			<section id="panel-all" role="tabpanel" aria-labelledby="tab-all" data-tab-panel="all" hidden>
 				{% if all_orders %}
 				<div class="sf-orows">{% for o in all_orders %}{{ order_row(o, base) }}{% endfor %}</div>
 				{% else %}
@@ -29,17 +40,6 @@
 					<span class="pf-empty__icon" aria-hidden="true"><svg><use href="#i-box"/></svg></span>
 					<p>{{ shop.shop_name }} do‘konida hali buyurtmangiz yo‘q.</p>
 					<a class="gl-btn gl-btn--inline" href="{{ base }}">Xaridni boshlash</a>
-				</div>
-				{% endif %}
-			</section>
-
-			<section id="panel-active" role="tabpanel" aria-labelledby="tab-active" data-tab-panel="active" hidden>
-				{% if active %}
-				<div class="sf-orows">{% for o in active %}{{ order_row(o, base) }}{% endfor %}</div>
-				{% else %}
-				<div class="pf-card pf-empty">
-					<span class="pf-empty__icon" aria-hidden="true"><svg><use href="#i-box"/></svg></span>
-					<p>Hozir aktiv buyurtma yo‘q. Topshirilgan va bekor qilinganlari «Barcha buyurtmalar»da.</p>
 				</div>
 				{% endif %}
 			</section>

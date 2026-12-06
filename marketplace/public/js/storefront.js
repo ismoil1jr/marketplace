@@ -1535,7 +1535,7 @@
 		document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !sheet.hidden) close(); });
 	}
 
-	// ---------- Buyurtmalarim: «Barcha buyurtmalar» / «Aktiv» ----------
+	// ---------- Buyurtmalarim: «Aktiv» / «Barcha buyurtmalar» ----------
 	function initOrderTabs() {
 		const seg = $("[data-order-tabs]");
 		if (!seg) return;
@@ -1548,7 +1548,7 @@
 				if (on) { seg.dataset.active = i; if (focus) t.focus(); }
 			});
 			$$("[data-tab-panel]").forEach((p) => (p.hidden = p.dataset.tabPanel !== name));
-			history.replaceState(null, "", location.pathname + location.search + (name === "active" ? "#aktiv" : ""));
+			history.replaceState(null, "", location.pathname + location.search + (name === "all" ? "#barchasi" : ""));
 		};
 		tabs.forEach((t, i) => {
 			t.addEventListener("click", () => pick(t.dataset.tab));
@@ -1557,7 +1557,7 @@
 				pick(tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length].dataset.tab, true);
 			});
 		});
-		pick(location.hash === "#aktiv" ? "active" : "all");
+		pick(location.hash === "#barchasi" ? "all" : "active");
 	}
 
 	// ---------- To'lov sahifasi ----------
