@@ -5,23 +5,23 @@
 {% block body_class %}page-baholash pf-page layout-{{ shop.layout }}{% endblock %}
 
 {# Baho yulduzlari (tanlash). Faqat bitta baho tanlanadi — role="radiogroup" #}
-{% macro rv_pick(label) %}
+{% macro rv_pick(label) %}{% autoescape true %}
 <div class="rv-pick" role="radiogroup" aria-label="{{ label }}" data-rv-pick>
 	{% for n in range(1, 6) %}<button type="button" role="radio" aria-checked="false" aria-label="{{ n }} yulduz" data-star="{{ n }}" tabindex="{{ 0 if n == 1 else -1 }}"><svg aria-hidden="true"><use href="#i-star"/></svg></button>{% endfor %}
-</div>
+</div>{% endautoescape %}
 {% endmacro %}
 
 {# Ko'rsatiladigan baho (bosilmaydi) #}
-{% macro rv_stars(baho) %}
-<span class="rv-stars" role="img" aria-label="{{ baho }} yulduz" data-rv-stars>{% for n in range(1, 6) %}<svg aria-hidden="true"{% if n <= baho %} class="is-on"{% endif %}><use href="#i-star"/></svg>{% endfor %}</span>
+{% macro rv_stars(baho) %}{% autoescape true %}
+<span class="rv-stars" role="img" aria-label="{{ baho }} yulduz" data-rv-stars>{% for n in range(1, 6) %}<svg aria-hidden="true"{% if n <= baho %} class="is-on"{% endif %}><use href="#i-star"/></svg>{% endfor %}</span>{% endautoescape %}
 {% endmacro %}
 
-{% macro rv_thumb(r, base) %}
-<a class="rv-thumb" href="{{ base }}/p/{{ r.item }}" tabindex="-1" aria-hidden="true">{% if r.thumb %}<img src="{{ r.thumb }}" alt="" width="72" height="90" loading="lazy">{% else %}<svg><use href="#i-image"/></svg>{% endif %}</a>
+{% macro rv_thumb(r, base) %}{% autoescape true %}
+<a class="rv-thumb" href="{{ base }}/p/{{ r.item }}" tabindex="-1" aria-hidden="true">{% if r.thumb %}<img src="{{ r.thumb }}" alt="" width="72" height="90" loading="lazy">{% else %}<svg><use href="#i-image"/></svg>{% endif %}</a>{% endautoescape %}
 {% endmacro %}
 
 {# Baholanmagan tovar kartasi #}
-{% macro rv_new(r, base) %}
+{% macro rv_new(r, base) %}{% autoescape true %}
 <article class="pf-card rv-card" data-rv-new data-item="{{ r.item }}">
 	<div class="rv-head">
 		{{ rv_thumb(r, base) }}
@@ -33,11 +33,11 @@
 		<p class="gl-err" role="alert" data-rv-err></p>
 		<div class="rv-actions"><button type="submit" class="gl-btn gl-btn--inline" data-rv-submit disabled>Yuborish</button></div>
 	</form>
-</article>
+</article>{% endautoescape %}
 {% endmacro %}
 
 {# Izoh qoldirilgan tovar kartasi. r bo'sh bo'lsa — JS uchun shablon #}
-{% macro rv_done(r, base, limit) %}
+{% macro rv_done(r, base, limit) %}{% autoescape true %}
 <article class="pf-card rv-card" data-rv-done data-name="{{ r.name }}" data-baho="{{ r.baho or 0 }}" data-left="{{ r.tahrir_qoldi if r.tahrir_qoldi is defined else limit }}">
 	<div class="rv-head">
 		{{ rv_thumb(r, base) }}
@@ -58,7 +58,7 @@
 			<button type="button" class="gl-btn gl-btn--ghost gl-btn--inline" data-rv-cancel>Bekor qilish</button>
 		</div>
 	</form>
-</article>
+</article>{% endautoescape %}
 {% endmacro %}
 
 {% block content %}{% autoescape true %}

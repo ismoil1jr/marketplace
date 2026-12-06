@@ -188,6 +188,24 @@ class SharhCase(UnitTestCase):
 				page.get_context(frappe._dict())
 		self.assertEqual(frappe.local.flags.redirect_location, f"/s/{self.shop}/profil")
 
+	def test_baholash_macros_escape_html(self):
+		from frappe.utils.jinja import get_jenv
+
+		env = get_jenv()
+		import re
+
+		src = frappe.read_file(frappe.get_app_path("marketplace", "www", "storefront", "baholash.html"))
+		macros = "".join(re.findall(r"\{% macro .*?\{% endmacro %\}", src, re.S))
+		r = {
+			"name": '"><x>', "item": '"><i>', "item_name": "<u>N</u>", "thumb": '"><img>', "baho": 4,
+			"matn": "<script>x</script>", "javob": "<b>j</b>", "tahrir_qoldi": 1, "sana": "01.01.2026",
+		}
+		out = env.from_string(macros + "{{ rv_done(r, '/s/x', 2) }}{{ rv_new(r, '/s/x') }}").render(r=r)
+		for raw in ("<script>x", "<b>j", "<u>N", "<i>", "<x>", "<img>"):
+			self.assertNotIn(raw, out)
+		self.assertIn("&lt;script&gt;x&lt;/script&gt;", out)
+		self.assertIn("&lt;b&gt;j&lt;/b&gt;", out)
+
 
 def make_items(shop, n):
 	codes = frappe.get_all("Item", filters={"shop": shop, "is_published": 1}, pluck="name", limit=n)
