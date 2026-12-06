@@ -206,13 +206,14 @@ def sahifa(customer, shop):
 	for t in frappe.get_all(
 		"Coin Tovar",
 		{"shop": shop, "faol": 1},
-		["name", "nomi", "rasm", "tavsif", "coin"],
+		["name", "nomi", "rasm", "rasm_2", "rasm_3", "rasm_4", "rasm_5", "tavsif", "coin"],
 		order_by="coin asc, creation asc",
 	):
 		narx = cint(t.coin)
+		rasmlar = list(dict.fromkeys(u for u in (t.rasm, t.rasm_2, t.rasm_3, t.rasm_4, t.rasm_5) if u))
 		tovarlar.append(
 			{
-				"name": t.name, "nomi": _oddiy(t.nomi), "rasm": t.rasm or "", "tavsif": _oddiy(t.tavsif), "coin": narx,
+				"name": t.name, "nomi": _oddiy(t.nomi), "rasm": rasmlar[0] if rasmlar else "", "rasmlar": rasmlar, "tavsif": _oddiy(t.tavsif), "coin": narx,
 				"yetadi": qoldiq >= narx, "kerak": max(narx - qoldiq, 0),
 			}
 		)

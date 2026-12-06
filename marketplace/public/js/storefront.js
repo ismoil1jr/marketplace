@@ -1612,6 +1612,22 @@
 		let balance = Number(root.dataset.balance) || 0;
 		let busy = false;
 
+		// Tovar galereyasi: nuqtalar joriy rasmga ergashadi, strelkalar lentani bitta rasmga suradi
+		$$("[data-cn-gal]", root).forEach((track) => {
+			const box = track.parentElement;
+			const dots = $$("[data-cn-dot]", box);
+			const cur = () => Math.round(track.scrollLeft / (track.clientWidth || 1));
+			const sync = () => dots.forEach((d, k) => d.classList.toggle("is-active", k === cur()));
+			track.addEventListener("scroll", sync, { passive: true });
+			$$("[data-cn-step]", box).forEach((b) =>
+				b.addEventListener("click", () => {
+					const n = dots.length;
+					const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+					track.scrollTo({ left: ((cur() + Number(b.dataset.cnStep) + n) % n) * track.clientWidth, behavior });
+				})
+			);
+		});
+
 		const render = () => {
 			$$("[data-coin-bal]").forEach((el) => (el.textContent = balance));
 			$$("[data-coin-badge]").forEach((el) => (el.textContent = balance));

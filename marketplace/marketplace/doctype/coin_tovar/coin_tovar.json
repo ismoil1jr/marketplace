@@ -7,11 +7,16 @@
  "field_order": [
   "shop",
   "nomi",
-  "rasm",
   "tavsif",
   "column_break_1",
   "coin",
-  "faol"
+  "faol",
+  "rasmlar_section",
+  "rasm",
+  "rasm_2",
+  "rasm_3",
+  "rasm_4",
+  "rasm_5"
  ],
  "fields": [
   {
@@ -28,12 +33,6 @@
    "label": "Nomi",
    "reqd": 1,
    "in_list_view": 1
-  },
-  {
-   "fieldname": "rasm",
-   "fieldtype": "Attach Image",
-   "label": "Rasm",
-   "reqd": 1
   },
   {
    "fieldname": "tavsif",
@@ -58,6 +57,37 @@
    "label": "Faol",
    "in_list_view": 1,
    "in_standard_filter": 1
+  },
+  {
+   "fieldname": "rasmlar_section",
+   "fieldtype": "Section Break",
+   "label": "Rasmlar (5 tagacha)"
+  },
+  {
+   "fieldname": "rasm",
+   "fieldtype": "Attach Image",
+   "label": "Asosiy rasm",
+   "reqd": 1
+  },
+  {
+   "fieldname": "rasm_2",
+   "fieldtype": "Attach Image",
+   "label": "Rasm 2"
+  },
+  {
+   "fieldname": "rasm_3",
+   "fieldtype": "Attach Image",
+   "label": "Rasm 3"
+  },
+  {
+   "fieldname": "rasm_4",
+   "fieldtype": "Attach Image",
+   "label": "Rasm 4"
+  },
+  {
+   "fieldname": "rasm_5",
+   "fieldtype": "Attach Image",
+   "label": "Rasm 5"
   }
  ],
  "links": [],
@@ -74,8 +104,31 @@
  "states": [],
  "title_field": "nomi",
  "permissions": [
-  {"role": "System Manager", "create": 1, "read": 1, "write": 1, "delete": 1, "report": 1, "export": 1},
-  {"role": "Marketplace Manager", "create": 1, "read": 1, "write": 1, "delete": 1, "report": 1, "export": 1},
-  {"role": "Shop Seller", "create": 1, "read": 1, "write": 1, "delete": 1, "report": 1}
+  {
+   "role": "System Manager",
+   "create": 1,
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "Marketplace Manager",
+   "create": 1,
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "Shop Seller",
+   "create": 1,
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "report": 1
+  }
  ]
 }
