@@ -17,14 +17,26 @@ DOKON_LABELS = {
 
 
 def boot_for(user):
-	"""Desk shu foydalanuvchi uchun oladigan boot (frappe.sessions.get oqimi: get_bootinfo + extend_bootinfo)."""
+	"""Desk shu foydalanuvchi uchun oladigan boot (frappe.sessions.get oqimi: get_bootinfo + extend_bootinfo).
+
+	get_workspaces() so'rov keshida turadi va set_user() uni tozalamaydi — har foydalanuvchidan oldin tozalaymiz,
+	aks holda keyingi foydalanuvchi oldingisining (masalan adminning) workspace ro'yxatini oladi."""
 	from frappe.boot import get_bootinfo
 
 	frappe.set_user(user)
+	frappe.local.request_cache.clear()
+	frappe.clear_cache(user=user)
 	frappe.local.session.data = frappe._dict(frappe.local.session.get("data") or {})
 	bootinfo = get_bootinfo()
 	extend_bootinfo(bootinfo)
 	return bootinfo
+
+
+def make_user(email, first_name):
+	frappe.get_doc({"doctype": "User", "email": email, "first_name": first_name, "send_welcome_email": 0}).insert(
+		ignore_permissions=True
+	)
+	return email
 
 
 def labels(sidebar):
@@ -32,8 +44,21 @@ def labels(sidebar):
 
 
 class DeskSidebarCase(UnitTestCase):
+	def setUp(self):
+		"""Sinov do'koni: Ega va Sotuv menejer (Shop formasi orqali — rol va User Permission o'zi beriladi)."""
+		self.owner = make_user("desk.sidebar.ega@example.com", "Ega")
+		self.sales = make_user("desk.sidebar.sotuv@example.com", "Sotuv")
+		shop = frappe.get_doc(
+			{
+				"doctype": "Shop", "shop_name": "Desk Sidebar Sinov", "slug": "desk-sidebar-sinov",
+				"members": [{"user": self.owner, "role": "Ega"}, {"user": self.sales, "role": "Sotuv menejer"}],
+			}
+		).insert(ignore_permissions=True)
+		self.shop = shop.name
+
 	def tearDown(self):
 		frappe.set_user("Administrator")
+		frappe.db.rollback()
 
 	def assert_shells_resolve(self, bootinfo, user):
 		"""Boot ishora qilgan har bir shell module_sidebars'da bo'lishi va elementlari bo'lishi shart."""
@@ -58,15 +83,22 @@ class DeskSidebarCase(UnitTestCase):
 		self.assertFalse([i for i in items if i.get("link_type") == "Workspace" and i.get("link_to") in ("Dokonim", "Kuryer")])
 		self.assertIn("Tovarlar", labels({"items": items}))
 
+	def test_shop_owner_keeps_home_workspace_link(self):
+		boot_for("Administrator")  # admin'ning boot'i keyingi foydalanuvchiga o'tib ketmasligi kerak
+		bootinfo = boot_for(self.owner)
+		items = bootinfo.module_sidebars["Dokon"]["items"]
+		self.assertIn(("Workspace", "Dokonim"), {(i.get("link_type"), i.get("link_to")) for i in items})
+		self.assertIn("Dokonim", {p.get("name") for p in bootinfo.workspaces.get("pages", [])})
+
 	def test_administrator_sotuv_and_marketplace_sidebars(self):
 		sidebars = boot_for("Administrator").module_sidebars
 		self.assertTrue({"Coin buyurtmalari", "Murojaatlar"} <= labels(sidebars["Sotuv"]))
 		self.assertTrue({"Do'konlar paneli", "Marketplace sozlamalari"} <= labels(sidebars["Marketplace"]))
 
 	def test_shop_owner_dokon_sidebar_has_items(self):
-		bootinfo = boot_for("nafis@test.uz")
+		bootinfo = boot_for(self.owner)
 		self.assertTrue(DOKON_LABELS <= labels(bootinfo.module_sidebars["Dokon"]))
-		self.assert_shells_resolve(bootinfo, "nafis@test.uz")
+		self.assert_shells_resolve(bootinfo, self.owner)
 
 	def test_sales_manager_sidebars_not_empty(self):
-		self.assert_shells_resolve(boot_for("sotuv-manager@gmail.com"), "sotuv-manager@gmail.com")
+		self.assert_shells_resolve(boot_for(self.sales), self.sales)

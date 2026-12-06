@@ -415,6 +415,7 @@ class CoinShopCase(UnitTestCase):
 			).insert(ignore_permissions=True)
 
 	def test_admin_picks_shop_for_coin_tovar(self):
+		"""Server tomoni o'zgarmagan (xato formada edi) — bu himoya testi: set_shop adminning tanlagan do'konini bosib ketmasin."""
 		frappe.set_user("Administrator")
 		doc = frappe.get_doc(
 			{"doctype": "Coin Tovar", "shop": self.other_shop, "nomi": "Admin tanlagan", "rasm": "/files/test.png", "coin": 7}
@@ -443,15 +444,44 @@ class CoinShopCase(UnitTestCase):
 		self.assertEqual(doc.shop, self.shop)
 
 	def test_coin_tovar_shop_field_form_rules(self):
-		"""Desk formasi: do'kon maydoni JSON'da faqat o'qiladi (sotuvchi), admin uchun coin_tovar.js ochadi va majburiy qiladi."""
-		import os
+		"""Xatoning asl sababi — Desk formasi (shop JSON'da read_only). coin_tovar.js'ni node'da stub bilan ishga tushiramiz:
+		admin (do'kon panelisiz, yangi hujjat) — tahrirlanadi va majburiy; sotuvchi, shop-view admin, mavjud hujjat — yopiq."""
+		import json
+		import shutil
+		import subprocess
 
+		node = shutil.which("node")
+		if not node:
+			self.skipTest("node yo'q")
 		self.assertEqual(frappe.get_meta("Coin Tovar").get_field("shop").read_only, 1)
 		js = frappe.get_app_path("marketplace", "marketplace", "doctype", "coin_tovar", "coin_tovar.js")
-		self.assertTrue(os.path.exists(js))
-		src = open(js).read()
-		for needle in ("System Manager", "Marketplace Manager", '"read_only"', '"reqd"'):
-			self.assertIn(needle, src)
+		harness = """
+const fs = require("fs");
+const run = (roles, boot_shop, is_new) => {
+  const props = {};
+  let handlers;
+  global.frappe = {
+    ui: { form: { on: (dt, h) => { handlers = h; } } },
+    user: { has_role: (r) => roles.includes(r) },
+    boot: { marketplace_shop: boot_shop },
+  };
+  eval(fs.readFileSync(process.argv[1], "utf8"));
+  handlers.refresh({ is_new: () => is_new, set_df_property: (f, k, v) => { props[k] = v; } });
+  return props;
+};
+console.log(JSON.stringify({
+  admin_new: run(["Marketplace Manager"], undefined, true),
+  sysman_new: run(["System Manager"], undefined, true),
+  seller_new: run(["Shop Seller"], { name: "x" }, true),
+  admin_shop_view: run(["System Manager"], { name: "x", admin_view: 1 }, true),
+  admin_existing: run(["System Manager"], undefined, false),
+}));
+"""
+		out = json.loads(subprocess.check_output([node, "-e", harness, js]))
+		self.assertEqual(out["admin_new"], {"read_only": 0, "reqd": 1})
+		self.assertEqual(out["sysman_new"], {"read_only": 0, "reqd": 1})
+		for locked in ("seller_new", "admin_shop_view", "admin_existing"):
+			self.assertEqual(out[locked], {"read_only": 1, "reqd": 0}, locked)
 
 	def test_murojaat_manba_has_coin(self):
 		opts = frappe.get_meta("Murojaat").get_field("manba").options.split("\n")

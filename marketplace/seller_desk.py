@@ -159,14 +159,21 @@ def hide_seller_shell(bootinfo):
 	«Dokon» sarlavhasi va «No Sidebar Items» bilan bo'sh ochilardi."""
 	# Yashirilgan workspace'ga olib boradigan «Bosh sahifa» adminda «Page dokonim not found» chiqarmasin
 	hidden = {WORKSPACE, COURIER_WORKSPACE}
-	dokon = (bootinfo.get("module_sidebars") or {}).get("Dokon")
-	if dokon:
+	# Nusxa ustida ishlaymiz: bootinfo.workspaces / module_sidebars so'rov keshidagi (get_workspaces) obyektlar bo'lishi
+	# mumkin — joyida o'zgartirilsa shu so'rovdagi boshqa foydalanuvchi hisobiga ham o'tib ketadi.
+	sidebars = bootinfo.get("module_sidebars") or {}
+	if sidebars.get("Dokon"):
+		dokon = dict(sidebars["Dokon"])
 		dokon["items"] = [
 			i for i in dokon["items"] if not (i.get("link_type") == "Workspace" and i.get("link_to") in hidden)
 		]
+		bootinfo["module_sidebars"] = {**sidebars, "Dokon": dokon}
 	workspaces = bootinfo.get("workspaces") or {}
 	if workspaces.get("pages"):
-		workspaces["pages"] = [p for p in workspaces["pages"] if p.get("name") not in (WORKSPACE, COURIER_WORKSPACE)]
+		bootinfo["workspaces"] = {
+			**workspaces,
+			"pages": [p for p in workspaces["pages"] if p.get("name") not in hidden],
+		}
 
 
 def notify_new_order(doc, method=None):
