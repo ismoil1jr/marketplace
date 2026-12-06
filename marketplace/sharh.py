@@ -18,6 +18,11 @@ def qisqa_ism(full_name):
 	return f"{parts[0]} {parts[1][0].upper()}." if len(parts) > 1 else parts[0]
 
 
+def _oddiy(text):
+	"""Frappe matnni saqlashda ekranlaydi — o'qishda oddiy matn qaytadi; ekranlashni ko'rsatish qatlami bir marta qiladi."""
+	return html.unescape(text or "")
+
+
 def _sana(value):
 	return get_datetime(value).strftime("%d.%m.%Y") if value else ""
 
@@ -92,8 +97,8 @@ def mening_sharhlarim(customer, shop):
 			"item_name": r.item_name,
 			"thumb": thumbs.get(r.item),
 			"baho": r.baho,
-			"matn": r.matn,
-			"javob": r.javob,
+			"matn": _oddiy(r.matn),
+			"javob": _oddiy(r.javob),
 			"tahrir_qoldi": max(TAHRIR_LIMIT - cint(r.tahrir_soni), 0),
 			"sana": _sana(r.creation),
 		}
@@ -170,7 +175,7 @@ def tovar_sharhlari(shop, item, start=0, limit=10):
 		"soni": soni,
 		"taqsimot": taqsimot,
 		"sharhlar": [
-			{"ism": r.mijoz_ismi, "sana": _sana(r.creation), "baho": r.baho, "matn": r.matn, "javob": r.javob}
+			{"ism": r.mijoz_ismi, "sana": _sana(r.creation), "baho": r.baho, "matn": _oddiy(r.matn), "javob": _oddiy(r.javob)}
 			for r in rows
 		],
 	}
@@ -185,8 +190,8 @@ def reytinglar(shop):
 
 
 def _e(text, limit=None):
-	"""Telegram HTML uchun: Frappe saqlashda matnni allaqachon ekranlagan bo'lishi mumkin — avval qaytarib, keyin ekranlaymiz."""
-	text = html.unescape(text or "")
+	"""Telegram HTML uchun: oddiy matnni bir marta ekranlaydi."""
+	text = _oddiy(text)
 	return html.escape(text[:limit] if limit else text)
 
 

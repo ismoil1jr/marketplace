@@ -160,6 +160,11 @@ class SharhCase(UnitTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			sharh.yozish(self.customer, self.shop, self.item, 5, "x")
 
+	def test_matn_returned_as_plain_text(self):
+		make_review(self.shop, self.customer, self.item, matn="Zo‘r <3 & a")
+		self.assertEqual(sharh.tovar_sharhlari(self.shop, self.item)["sharhlar"][0]["matn"], "Zo‘r <3 & a")
+		self.assertEqual(sharh.mening_sharhlarim(self.customer, self.shop)[0]["matn"], "Zo‘r <3 & a")
+
 	def test_qisqa_ism(self):
 		self.assertEqual(
 			[sharh.qisqa_ism(x) for x in ("Ismoil Erkinov", "Ismoil", "", None)],
