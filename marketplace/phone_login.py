@@ -231,6 +231,13 @@ def login(phone, code, rid, shop=None, oferta=False):
 		# Do'kon «Doimiy mijoz» anketasida ismini yozgan bo'lsa — o'sha ism, bo'lmasa keyin o'zi yozadi
 		customer = customers.get_or_create_customer(phone, "", "", shop=shop)
 	customers.start_session(customer, phone)
+	_royxatga_yoz(shop, customer, phone, oferta=oferta)
+	return me(customer)
+
+
+def _royxatga_yoz(shop, customer, phone, oferta=False):
+	"""Do'kon mijozlar ro'yxatiga yozadi (Sayt Mijozi + referal kodi) va cookie'dagi referal kodni hisoblaydi.
+	Kirishda (login) ham, coin sahifasidagi «Havolamni olish»da (qoshil) ham shu yo'l."""
 	kod = _ref_kod(shop)
 	yangi = None
 	if kod:  # tanishlikni tekshirish og'ir so'rov — faqat referal cookie'si bo'lsa
@@ -239,8 +246,24 @@ def login(phone, code, rid, shop=None, oferta=False):
 		except Exception:
 			frappe.log_error(title="Referal")
 	_remember(shop, customer, phone, oferta=oferta)
+	# Referal qismidagi DB xatosi (masalan deadlock) InnoDB'da butun tranzaksiyani qaytaradi — sessiya qatori va
+	# Sayt Mijozi ham yo'qolib, kirish «o'tgan», lekin cookie o'lik bo'lib qolardi. Shuning uchun avval saqlaymiz.
+	frappe.db.commit()
 	_settle_referal(shop, phone, yangi, kod)
-	return me(customer)
+
+
+def qoshil(shop, customer):
+	"""Boshqa do'konda kirgan mijoz bu do'konga a'zo bo'ladi (coin sahifasi: «Havolamni olish»): Sayt Mijozi va referal
+	kodi yaratiladi, shu do'kon cookie'sidagi referal kod hisoblanadi. Qayta chaqirilsa — hech narsa qilmaydi.
+	customer — customers.current_customer() natijasi."""
+	row = frappe.db.get_value("Sayt Mijozi", {"shop": shop, "phone": customer.phone}, ["name", "customer"], as_dict=True)
+	if not row:
+		_royxatga_yoz(shop, customer.customer, customer.phone)
+		if not frappe.db.exists("Sayt Mijozi", {"shop": shop, "phone": customer.phone}):
+			frappe.throw(_("Hozir bo‘lmadi. Birozdan keyin qayta urinib ko‘ring."))
+	elif not row.customer:
+		frappe.db.set_value("Sayt Mijozi", row.name, "customer", customer.customer, update_modified=False)
+	return {"ok": True}
 
 
 def _ref_kod(shop):

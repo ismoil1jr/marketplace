@@ -248,7 +248,10 @@ class SharhCase(UnitTestCase):
 
 
 def make_items(shop, n):
-	codes = frappe.get_all("Item", filters={"shop": shop, "is_published": 1}, pluck="name", limit=n)
+	# Variant emas: sharh shablon kodi ostida yoziladi (sharh._yetkazilgan), variantli tovarlar test_final_fix'da
+	codes = frappe.get_all(
+		"Item", filters={"shop": shop, "is_published": 1, "variant_of": ["is", "not set"], "has_variants": 0}, pluck="name", limit=n
+	)
 	for i in range(len(codes), n):
 		doc = frappe.get_doc(
 			{

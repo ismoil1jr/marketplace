@@ -32,7 +32,9 @@
 						<button type="button" class="gl-btn cn-btn-share" data-coin-share><svg aria-hidden="true"><use href="#i-tg"/></svg><span>Ulashish</span></button>
 					</div>
 					{% else %}
-					<p class="cn-share__none">Havola hozircha mavjud emas. Birozdan keyin qayta urinib ko‘ring.</p>
+					<p class="cn-share__none">Havolangizni olish uchun {{ shop.shop_name | e }} do‘koniga qo‘shiling — bir bosish yetarli.</p>
+					<button type="button" class="gl-btn cn-btn-join" data-coin-join><span>Havolamni olish</span></button>
+					<p class="gl-err cn-err" role="alert" data-coin-join-err hidden></p>
 					{% endif %}
 					<ol class="cn-steps">
 						<li><span>1</span>Havolani do‘stingizga yuboring</li>

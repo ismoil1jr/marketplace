@@ -41,13 +41,18 @@ def _thumbs(codes):
 
 
 def _yetkazilgan(customer, shop):
-	"""Yetkazilgan buyurtmalardagi tovarlar: {item: (sales_order, vaqt, item_name)} — eng oxirgi yetkazilgani."""
+	"""Yetkazilgan buyurtmalardagi tovarlar: {item: (sales_order, vaqt, item_name)} — eng oxirgi yetkazilgani.
+	Savatda faqat variantlar (rang/o'lcham) bor, sharh esa shablon ostida: kalit — shablon kodi (variant_of),
+	nomi ham shablonniki. Bir shablonning ikki varianti — bitta qator."""
 	rows = frappe.db.sql(
 		"""
-		select soi.item_code, soi.item_name, so.name as sales_order,
+		select coalesce(i.variant_of, soi.item_code) as item_code,
+			coalesce(t.item_name, soi.item_name) as item_name, so.name as sales_order,
 			coalesce(so.mp_delivered_at, so.modified) as vaqt
 		from `tabSales Order` so
 		join `tabSales Order Item` soi on soi.parent = so.name and soi.parenttype = 'Sales Order'
+		left join `tabItem` i on i.name = soi.item_code
+		left join `tabItem` t on t.name = coalesce(i.variant_of, soi.item_code)
 		where so.docstatus = 1 and so.customer = %(customer)s and so.shop = %(shop)s
 			and ifnull(so.payment_status, '') != 'Bekor'
 			and (so.mp_delivered_at is not null or so.per_delivered >= 100 or so.status in ('Completed', 'To Bill'))
@@ -203,7 +208,7 @@ def xabar(name):
 		doc = frappe.get_doc("Tovar Sharhi", name)
 		text = (
 			f"⭐ Yangi sharh: {_e(doc.item_name)} — {doc.baho}/5\n{_e(doc.matn, 200)}\n"
-			f"{frappe.utils.get_url('/app/tovar-sharhi/' + name)}"
+			f"{telegram_bot.site_url()}/desk/tovar-sharhi/{name}"
 		)
 		telegram_bot.send_to_shop(doc.shop, text, with_admin=False)
 	except Exception:

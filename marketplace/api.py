@@ -65,7 +65,7 @@ def sms_code(shop, phone, captcha, purpose="login", path="", oferta=0):
 			frappe.cache.set_value("mp_sms_keys_missing_logged", 1, expires_in_sec=3600)
 			frappe.log_error("SMSFLY yoki Turnstile kalitlari kiritilmagan (Marketplace Settings)", "Marketplace SMS")
 		frappe.throw(frappe._("Kirish vaqtincha ishlamayapti. Birozdan keyin qayta urinib ko‘ring."), title=frappe._("SMS"))
-	phone_login.check_oferta(purpose, oferta)
+	phone_login.check_oferta("phone" if purpose == "phone" else "login", oferta)  # noma'lum purpose rozilikni chetlab o'tmasin
 	if purpose == "phone":
 		return phone_login.send_code(phone, captcha, phone_login.PHONE_CHANGE, customer=_require_customer().customer)
 	return phone_login.send_code(phone, captcha, phone_login.LOGIN, return_path=path)
@@ -139,6 +139,13 @@ def receipt_pdf(order):
 @rate_limit(limit=20, seconds=600)
 def coin_ol(shop, tovar):
 	return coin.sotib_ol(_require_customer().customer, storefront.get_shop(shop).name, tovar)
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=20, seconds=600)
+def coin_qoshil(shop):
+	"""Coin sahifasi: boshqa do'konda kirgan mijoz bu do'konda referal havolasini oladi."""
+	return phone_login.qoshil(storefront.get_shop(shop).name, _require_customer())
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])

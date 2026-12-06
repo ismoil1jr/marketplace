@@ -29,6 +29,7 @@ STATES = ("Yangi", "Javob bermadi", "Keyinroq", "Oladi", "Olmaydi", "Buyurtma be
 CLOSED = ("Olmaydi", "Buyurtma berdi")
 PAID, CANCELLED = "To'langan", "Bekor"
 PHONE_SOURCE = "Qo‘ng‘iroq"  # menejer o'zi qo'shgan murojaat (mijoz to'g'ridan-to'g'ri qo'ng'iroq qilgan)
+COIN_SOURCE = "Coin"  # coin do'konidan buyurtma (coin.sotib_ol) — sotuv statistikasiga kirmaydi
 DAILY_MAX_DAYS = 62
 LIST_LIMIT = 50
 
@@ -107,7 +108,8 @@ def _between(start, end):
 def _leads(shop, start, end):
 	return frappe.get_all(
 		"Murojaat",
-		filters={**_shop_filter(shop), "creation": _between(start, end)},
+		# «Coin» — mijoz coin evaziga sovg'a so'ragan, sotuv lidi emas: «Lid tushdi» va konversiyaga kirmaydi
+		filters={**_shop_filter(shop), "creation": _between(start, end), "manba": ["!=", COIN_SOURCE]},
 		fields=["name", "creation", "holat", "mijoz_ismi", "telefon", "normal_telefon", "tovar", "tovar_nomi", "manba",
 		        "kampaniya", "menejer", "buyurtma", "shop"],
 		order_by="creation asc",

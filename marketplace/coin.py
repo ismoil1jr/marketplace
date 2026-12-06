@@ -10,6 +10,8 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
+from marketplace.sharh import _oddiy  # o'qishda unescape (Frappe matnni ekranlab saqlaydi)
+
 REFERAL_COIN = 5
 TURLAR = ("Referal", "Referal: oldin bor", "Xarid", "Qaytarildi", "Admin")
 EXTRA_KEYS = ("dost_telefon", "dost", "coin_buyurtma", "izoh")
@@ -165,6 +167,7 @@ def sotib_ol(customer, shop, coin_tovar):
 	tovar = frappe.db.get_value("Coin Tovar", coin_tovar, ["name", "shop", "nomi", "coin", "faol"], as_dict=True)
 	if not tovar or not tovar.faol or tovar.shop != shop or cint(tovar.coin) <= 0:
 		frappe.throw(_("Bu tovar coin bilan sotilmaydi"))
+	tovar.nomi = _oddiy(tovar.nomi)  # saqlanganda qayta ekranlanmasin
 	narx = cint(tovar.coin)
 	if balans < narx:
 		frappe.throw(_("Coin yetarli emas"))
@@ -209,7 +212,7 @@ def sahifa(customer, shop):
 		narx = cint(t.coin)
 		tovarlar.append(
 			{
-				"name": t.name, "nomi": t.nomi, "rasm": t.rasm or "", "tavsif": t.tavsif or "", "coin": narx,
+				"name": t.name, "nomi": _oddiy(t.nomi), "rasm": t.rasm or "", "tavsif": _oddiy(t.tavsif), "coin": narx,
 				"yetadi": qoldiq >= narx, "kerak": max(narx - qoldiq, 0),
 			}
 		)

@@ -1595,6 +1595,25 @@
 			});
 		};
 
+		// Boshqa do'konda kirgan, bu do'konda hali yozuvi yo'q mijoz: «Havolamni olish» (coin_qoshil), keyin sahifa qayta yuklanadi
+		const joinBtn = $("[data-coin-join]", root);
+		joinBtn?.addEventListener("click", async () => {
+			if (joinBtn.disabled) return;
+			const err = $("[data-coin-join-err]", root);
+			err.hidden = true;
+			joinBtn.disabled = true;
+			joinBtn.classList.add("is-busy");
+			try {
+				await api("coin_qoshil", { shop });
+				location.reload();
+			} catch (e) {
+				err.textContent = e.message;
+				err.hidden = false;
+				joinBtn.disabled = false;
+				joinBtn.classList.remove("is-busy");
+			}
+		});
+
 		const link = $("[data-coin-link]", root)?.dataset.coinLink;
 		const copyBtn = $("[data-coin-copy]", root);
 		copyBtn?.addEventListener("click", async () => {

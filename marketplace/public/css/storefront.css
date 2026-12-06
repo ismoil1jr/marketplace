@@ -628,7 +628,10 @@ html.sf-noscroll, html.sf-noscroll body { overflow: hidden; }
 	.sf-related .sf-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 	.sf-product:has(+ .sf-related) .sf-sheet { padding-bottom: 0; }
 	.sf-dots { bottom: 16px; }
-	.sf-sheet { grid-area: sheet; align-self: start; position: sticky; top: 104px; margin: 0; padding: 8px 0 0; border-radius: 0; background: none; } /* tepadagi panel ostida */
+	.sf-sheet { grid-area: sheet; align-self: start; position: sticky; top: 104px; margin: 0 -6px; padding: 8px 6px 6px; border-radius: 0; background: none; } /* tepadagi panel ostida */
+	/* Quti ekrandan baland bo'lsa «Savatga qo'shish» chap ustun tugaguncha ko'rinmay qolmasin: quti ichida aylanadi
+	   (yon/pastki padding — fokus halqasi kesilmasin; ingichka, jim scrollbar) */
+	.sf-sheet { max-height: calc(100vh - 104px - 16px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 	.sf-about, .sf-product:has(+ .sf-related) .sf-about { grid-area: about; padding: 0; background: none; }
 	.sf-about { margin-top: 40px; }
 	.sf-about .sf-about__title { display: block; margin: 0; }
@@ -636,7 +639,8 @@ html.sf-noscroll, html.sf-noscroll body { overflow: hidden; }
 	.sf-product:has(.sf-reviews) .sf-about, .sf-product:has(+ .sf-related):has(.sf-reviews) .sf-about { padding: 0; }
 	.sf-about .sf-desc { margin-top: 10px; }
 	.sf-sheet h1 { font-size: 30px; }
-	.sf-buy { position: static; margin-top: 28px; padding: 0; background: none; border: 0; }
+	/* Quti ichida aylansa ham «Savatga qo'shish» pastda qotib turadi */
+	.sf-buy { position: sticky; bottom: -6px; z-index: 1; margin-top: 28px; padding: 10px 0 8px; background: var(--bg); border: 0; }
 	.sf-sheet__shop { display: inline-block; margin-bottom: 14px; color: var(--muted); font-size: 14px; }
 	.page-product .sf-only-desktop { display: inline-block !important; }
 
@@ -1555,6 +1559,7 @@ html.sf-noscroll, html.sf-noscroll body { overflow: hidden; }
 .cn-share { display: grid; gap: 12px; align-content: start; padding: 16px; border-radius: 18px; background: var(--surface); color: var(--ink); box-shadow: 0 8px 24px rgb(0 0 0 / .14); }
 .cn-share__label { font-size: 13px; font-weight: 600; color: var(--muted); }
 .cn-share__none { margin: 0; color: var(--muted); line-height: 1.45; }
+.cn-share .cn-btn-join { height: 52px; }
 .cn-link { display: flex; align-items: center; gap: 10px; min-width: 0; height: 48px; padding: 0 14px; border-radius: 12px; background: var(--bg); border: 1px dashed color-mix(in srgb, var(--brand) 45%, var(--line)); }
 .cn-link svg { flex: none; width: 18px; height: 18px; color: var(--brand); }
 .cn-link__url { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }

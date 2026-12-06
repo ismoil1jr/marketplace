@@ -51,7 +51,9 @@ class SaytMijozi(Document):
 		for df in self.meta.fields:
 			if df.fieldname in SOTUVCHI_YOZADIGAN or df.fieldtype in frappe.model.no_value_fields:
 				continue
-			if self.get(df.fieldname) != before.get(df.fieldname):
+			# Desk formasi hujjatni JSON'dan quradi: sana/vaqt satr bo'lib keladi, bazadagisi datetime — xom taqqoslash
+			# har safar «o'zgardi» deydi. has_value_changed turini keltirib (datetime/int/float, None == "") taqqoslaydi
+			if self.has_value_changed(df.fieldname):
 				frappe.throw(_("Faqat coin'ni o‘zgartirish mumkin"), frappe.PermissionError)
 
 	def on_update(self):
