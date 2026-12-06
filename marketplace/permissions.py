@@ -567,6 +567,9 @@ def item_validate(doc, method=None):
 	shop = get_user_shop()
 	if shop and doc.item_group and frappe.db.get_value("Item Group", doc.item_group, "shop") not in (shop, None, ""):
 		frappe.throw(_("Bu kategoriya boshqa do'konniki. O'z kategoriyangizni tanlang"))
+	# «Coin sovg‘alari» kategoriyasi (coin_ombor.coin_group) — faqat coin sovg'alarining tovarlari uchun
+	if doc.item_group and not doc.get("mp_coin_sovga") and frappe.db.get_value("Item Group", doc.item_group, "mp_coin_guruh"):
+		frappe.throw(_("Bu kategoriya faqat coin sovg‘alari uchun. Boshqa kategoriyani tanlang"))
 	# MXIK va qadoq kodi — kategoriyadan (kategoriyada yo'q bo'lsa, admin qo'ygan eski kod qoladi)
 	group_mxik, group_package = group_fiscal_codes(doc.item_group) if doc.item_group else ("", "")
 	if group_mxik:

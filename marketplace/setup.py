@@ -961,16 +961,21 @@ def setup_variant_fields():
 
 def assign_item_groups_to_shops():
 	"""Hali do'konga bog'lanmagan kategoriyalar: faqat bitta do'kon tovarlari ishlatsa, o'sha do'konniki bo'ladi.
-	Ota kategoriya (masalan Kiyim) — barcha bolalari bitta do'konniki bo'lsa, o'sha do'konga."""
+	Ota kategoriya (masalan Kiyim) — barcha bolalari bitta do'konniki bo'lsa, o'sha do'konga.
+	Coin sovg'alarining tovarlari (mp_coin_sovga) sanalmaydi: ular do'konning o'z «Coin sovg‘alari» kategoriyasida
+	(coin_ombor.coin_group), eski texnik tovar esa umumiy kategoriyani (Services) bitta do'konga biriktirib qo'ymasin."""
 	used = {}
-	for r in frappe.get_all("Item", filters={"shop": ["is", "set"]}, fields=["item_group", "shop"]):
-		used.setdefault(r.item_group, set()).add(r.shop)
+	for r in frappe.get_all("Item", filters={"shop": ["is", "set"]}, fields=["item_group", "shop", "mp_coin_sovga"]):
+		if not r.mp_coin_sovga:
+			used.setdefault(r.item_group, set()).add(r.shop)
 	# Avval barglar (eng ichki kategoriyalar), keyin ularning otalari
 	groups = sorted(
-		frappe.get_all("Item Group", fields=["name", "lft", "rgt", "is_group", "shop"]), key=lambda g: g.rgt - g.lft
+		frappe.get_all("Item Group", fields=["name", "lft", "rgt", "is_group", "shop", "mp_coin_guruh"]), key=lambda g: g.rgt - g.lft
 	)
 	owner = {}
 	for g in groups:
+		if g.mp_coin_guruh:
+			continue
 		shops = set(used.get(g.name, set()))
 		if g.is_group:
 			for child in groups:
