@@ -301,8 +301,14 @@
 		sub.className = "sf-subcats";
 		sub.setAttribute("aria-label", "Ichki kategoriyalar");
 		sub.hidden = true;
-		const anchor = $(".sf-main .sf-chips") || $(".st-highlights") || $(".kt-tabs") || grid;
-		anchor.parentNode.insertBefore(sub, anchor.nextSibling);
+		// Vitrina: noutbukda .sf-main "display: contents" — sub shu yerga qo'yilsa gridning alohida katagi bo'lib, tovarlarni
+		// o'ngga suradi va savatni chapga tushiradi. Shuning uchun tovarlar ustuni (.sf-main__body) ichiga, tepasiga qo'yiladi
+		const body = $(".sf-main__body");
+		if (body) body.prepend(sub);
+		else {
+			const anchor = $(".sf-main .sf-chips") || $(".st-highlights") || $(".kt-tabs") || grid;
+			anchor.parentNode.insertBefore(sub, anchor.nextSibling);
+		}
 
 		function renderSub(group) {
 			const path = group && !group.startsWith("__") ? pathOf(group) : [];
@@ -323,8 +329,13 @@
 			sub.querySelectorAll("[data-subgroup]").forEach((b) => b.addEventListener("click", () => setGroup(b.dataset.subgroup)));
 		}
 
+		// Tanlangan kategoriya havolada (?kategoriya=Telefon): sahifa yangilansa ham, havola yuborilsa ham shu kategoriya ochiladi
+		const known = new Set([...Object.keys(cats), ...Object.values(cats).flat(), ...$$("button[data-group]").map((b) => b.dataset.group)]);
 		function setGroup(group) {
 			state.group = group;
+			const params = new URLSearchParams(location.search);
+			if (group && !group.startsWith("__")) params.set("kategoriya", group); else params.delete("kategoriya");
+			history.replaceState(history.state, "", location.pathname + (params.size ? `?${params}` : "") + location.hash);
 			const top = group && !group.startsWith("__") ? pathOf(group)[0] : group;
 			$$("button[data-group]").forEach((b) => b.classList.toggle("is-active", b.dataset.group === top));
 			renderSub(group);
@@ -339,6 +350,9 @@
 				grid.scrollIntoView({ behavior: "smooth", block: "start" });
 			})
 		);
+
+		const g0 = new URLSearchParams(location.search).get("kategoriya");
+		if (g0 && known.has(g0)) setGroup(g0);
 
 		let t;
 		$$("[data-search]").forEach((input) =>
