@@ -319,8 +319,10 @@ doc_events = {
 			"marketplace.inventory.enqueue_low_stock_check",
 		],
 		# Coin bilan olingan buyurtma bekor qilinsa / topshirilsa — Coin Buyurtma ham (coin bir marta qaytadi).
-		# on_change: db_set (to'lov holati, ERPNext yetkazish foizi) va bekor qilishdan keyin ham chaqiriladi
-		"on_change": "marketplace.orders.coin_order_sync",
+		# on_change: db_set (to'lov holati, ERPNext yetkazish foizi) va bekor qilishdan keyin ham chaqiriladi.
+		# Keyin — Desk «Buyurtmalar» belgisi (to'lov kutilmoqda + topshirilmagan coin buyurtma); tartib muhim:
+		# coin_order_sync Desk «Cancel»da to'lov holatini «Bekor» qiladi
+		"on_change": ["marketplace.orders.coin_order_sync", "marketplace.orders.sync_buyurtmalar_flag"],
 	},
 	"Delivery Note": {"before_validate": "marketplace.permissions.set_shop"},
 }
@@ -332,6 +334,8 @@ scheduler_events = {
 	"hourly": [
 		"marketplace.otp.cleanup_expired",
 		"marketplace.orders.cancel_abandoned",
+		# Desk «Buyurtmalar» belgisi: on_change'ni chetlab o'tgan yozuvlar (to'g'ridan-to'g'ri SQL) bo'lsa ham to'g'rilanadi
+		"marketplace.orders.sync_buyurtmalar_flags",
 		# Sotuv paneli: qayta qo'ng'iroq sanasi kelgan buyurtmalar — menejerga eslatma
 		"marketplace.sotuv.api.remind_callbacks",
 		# Notanish raqamli qo'ng'iroqlar: 24 soatda murojaat bo'lmasa — yozuvi bilan o'chadi (sotuv/telefoniya.py)
