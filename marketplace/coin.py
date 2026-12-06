@@ -9,7 +9,7 @@ from frappe import _
 from frappe.utils import cint
 
 REFERAL_COIN = 5
-TURLAR = ("Referal", "Xarid", "Xaridni qaytarish", "Admin", "Bekor qilish")
+TURLAR = ("Referal", "Referal: oldin bor", "Xarid", "Qaytarildi", "Admin")
 EXTRA_KEYS = ("dost_telefon", "dost", "coin_buyurtma", "izoh")
 KOD_ALFAVIT = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 KOD_UZUNLIK = 8

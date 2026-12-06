@@ -45,6 +45,15 @@ class CoinCase(UnitTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			coin.harakat(m, 1, "Referal", shop="X")
 
+	def test_all_five_turlar_accepted(self):
+		m = make_sayt_mijozi(self.shop, "+998900000111")
+		for t in ("Referal", "Referal: oldin bor", "Xarid", "Qaytarildi", "Admin"):
+			coin.harakat(m, 0, t)
+		self.assertEqual(frappe.db.count("Coin Harakati", {"sayt_mijozi": m}), 5)
+		self.assertEqual(
+			frappe.get_meta("Coin Harakati").get_field("turi").options.split("\n"), list(coin.TURLAR)
+		)
+
 	def test_admin_edit_writes_ledger(self):
 		m = make_sayt_mijozi(self.shop, "+998900000104")
 		doc = frappe.get_doc("Sayt Mijozi", m)
