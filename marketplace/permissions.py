@@ -135,6 +135,10 @@ def sayt_mijozi_query(user=None):
 	return shop_query(user, "Sayt Mijozi")
 
 
+def tovar_sharhi_query(user=None):
+	return shop_query(user, "Tovar Sharhi")
+
+
 # Bu ro'yxatlarda sotuvchini User Permission cheklaydi, lekin admin "Do'kon paneli"da ham faqat o'sha do'kon ko'rinsin
 def doimiy_mijoz_query(user=None):
 	return shop_query(user, "Doimiy Mijoz")
