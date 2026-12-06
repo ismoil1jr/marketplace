@@ -1860,6 +1860,10 @@
 			const chips = $("[data-rchips]", bar);
 			const active = chips && $(".is-active", chips);
 			if (active) chips.scrollLeft = Math.max(active.offsetLeft - 16, 0);
+			// O'ng chetdagi xiralashish — faqat yana surish mumkin bo'lganda
+			const fade = () => chips.classList.toggle("is-end", chips.scrollLeft >= chips.scrollWidth - chips.clientWidth - 2);
+			chips.addEventListener("scroll", fade, { passive: true });
+			fade();
 			const sort = $("[data-rsort] select", bar);
 			if (sort) sort.addEventListener("change", () => sort.form.submit());
 		}

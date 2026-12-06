@@ -162,6 +162,7 @@ TARTIB = {
 	"past": "baho asc, creation desc, name desc",
 }
 SAHIFA_MAX = 50
+START_MAX = 100000  # undan keyingi sahifalar bo'sh; juda katta qiymat SQL'ga yetib bormasin
 
 
 def normallash(baho, tartib):
@@ -188,7 +189,7 @@ def tovar_sharhlari(shop, item, start=0, limit=10, baho=None, tartib="yangi"):
 		filters={"shop": shop, "item": item, "holat": CHOP, **({"baho": baho} if baho else {})},
 		fields=["mijoz_ismi", "creation", "baho", "matn", "javob"],
 		order_by=TARTIB[tartib],
-		offset=max(cint(start), 0),
+		offset=min(max(cint(start), 0), START_MAX),
 		limit=max(min(cint(limit), SAHIFA_MAX), 1),
 	)
 	return {

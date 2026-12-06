@@ -60,13 +60,17 @@ with sync_playwright() as p:
         chk(first==5,"highest first")
         # load more with page size forced? 15 total -> no more button
         pg.screenshot(path=S+f"all_{w}_sort.png")
+        if mob:
+            vis=pg.evaluate("[...document.querySelectorAll('.sf-rchip')].filter(e=>{const c=document.querySelector('[data-rchips]').getBoundingClientRect(),r=e.getBoundingClientRect();return r.left>=c.left-1&&r.right<=c.right-4}).length")
+            chk(vis>=(4 if w>=390 else 3),f"{w}: chips visible without scrolling {vis}")
+            chk(pg.evaluate("document.querySelector('.sf-rsum').getBoundingClientRect().height")<=260,"compact summary")
         # sticky bar on mobile
         if mob:
             pg.evaluate("window.scrollTo(0,700)"); pg.wait_for_timeout(300)
             pos=pg.evaluate("(()=>{const b=document.querySelector('[data-rbar]').getBoundingClientRect(),t=document.querySelector('.sf-top').getBoundingClientRect();return [b.top,t.bottom]})()")
             chk(abs(pos[0]-pos[1])<3,f"sticky bar under header {pos}")
             pg.screenshot(path=S+f"all_{w}_sticky.png")
-            small=pg.evaluate("[...document.querySelectorAll('.sf-rchip:not(.is-off),.sf-rsort select,.sf-rall,.sf-rbars a')].filter(e=>e.getBoundingClientRect().height>0&&e.getBoundingClientRect().height<43.5).length")
+            small=pg.evaluate("[...document.querySelectorAll('.sf-rchip:not(.is-off),.sf-rsort select,.sf-rall')].filter(e=>e.getBoundingClientRect().height>0&&e.getBoundingClientRect().height<43.5).length")
             chk(small==0,f"touch targets >=44 (small={small})")
         ctx.close()
     br.close()

@@ -129,6 +129,36 @@ class SharhRoyxatCase(UnitTestCase):
 		with self.assertRaises(frappe.DoesNotExistError):
 			api.sharhlar(self.shop, "YO-Q-TOVAR-XYZ")
 
+	def test_huge_or_bad_start_never_reaches_sql(self):
+		from marketplace import api
+
+		self._seed()
+		for bad in (10**30, "999999999999999999999", -5, "-1e9", "abc", None, 2**63, 2**64):
+			self.assertEqual(self.matnlar(start=bad, limit=2)[:0], [], bad)
+			out = api.sharhlar(self.shop, self.item, start=bad)
+			self.assertEqual(out["soni"], 5, bad)
+		self.assertEqual(self.matnlar(start=10**30), [])
+		self.assertEqual(len(self.matnlar(start=-5)), 5)
+
+	def test_api_rejects_other_shops_item(self):
+		from marketplace import api
+
+		others = [s for s in self.shops if s != self.shop]
+		if not others:
+			self.skipTest("Ikkinchi do'kon yo'q")
+		make_review(self.shop, self.customers[0], self.item, baho=5)
+		with self.assertRaises(frappe.DoesNotExistError):
+			api.sharhlar(others[0], self.item)
+
+	def test_review_index_covers_product_query(self):
+		rows = frappe.db.sql("show index from `tabTovar Sharhi`", as_dict=True)
+		by = {}
+		for r in rows:
+			by.setdefault(r["Key_name"], []).append(r["Column_name"])
+		self.assertTrue(
+			any(cols[:3] == ["item", "shop", "holat"] for cols in by.values()), by
+		)
+
 	def test_api_is_get_only_guest_and_plain_text(self):
 		from marketplace import api
 
@@ -179,16 +209,54 @@ class SharhRenderCase(UnitTestCase):
 		self.assertNotIn("<b>j</b>", html)
 		self.assertIn("&lt;b&gt;j&lt;/b&gt;", html)
 
-	def test_product_template_puts_reviews_before_description(self):
-		src = frappe.read_file(frappe.get_app_path("marketplace", "www", "storefront", "product.html"))
-		self.assertLess(src.index("review_block(sharh"), src.index('class="sf-about"'))
-
 	def test_sharhlar_template_markup(self):
 		src = frappe.read_file(frappe.get_app_path("marketplace", "www", "storefront", "sharhlar.html"))
 		for t in ("tartiblar", "chips", "data-sr-tpl", "Yana ko‘rsatish"):
 			self.assertIn(t, src)
 		self.assertNotIn("| safe", src)
 		self.assertNotIn("innerHTML", src)
+
+
+class UrunSahifaCase(UnitTestCase):
+	"""Tovar sahifasi: haqiqiy chizilgan HTML tuzilishi."""
+
+	def setUp(self):
+		shops = frappe.get_all("Shop", filters={"status": "Active"}, pluck="name")
+		for s in shops:
+			codes = frappe.get_all("Item", filters={"shop": s, "is_published": 1, "disabled": 0, "variant_of": ["is", "not set"]}, pluck="name", limit=1)
+			if codes:
+				self.shop, self.item = s, codes[0]
+				break
+		else:
+			self.skipTest("Faol do'kon/tovar yo'q")
+		self.page = importlib.import_module("marketplace.www.storefront.product")
+		frappe.form_dict.clear()
+		self.addCleanup(frappe.form_dict.clear)
+		self.addCleanup(frappe.db.rollback)
+
+	def render(self):
+		frappe.form_dict.update({"shop": self.shop, "item": self.item})
+		c = frappe._dict()
+		with patch("marketplace.customers.current_customer", return_value=None), patch("marketplace.coin.remember_ref"):
+			self.page.get_context(c)
+		return c, frappe.get_template("marketplace/www/storefront/product.html").render(c)
+
+	def test_reviews_section_precedes_description_in_rendered_html(self):
+		frappe.db.set_value("Item", self.item, "description", "Sinov tavsifi")
+		_c, out = self.render()
+		classes = re.findall(r'<section class="(sf-[a-z]+)', out)
+		self.assertIn("sf-reviews", classes)
+		self.assertIn("sf-about", classes)
+		self.assertLess(classes.index("sf-reviews"), classes.index("sf-about"))
+		self.assertLess(classes.index("sf-sheet"), classes.index("sf-reviews"))
+
+	def test_carousel_capped_at_ten_cards(self):
+		for i in range(12):
+			make_review(self.shop, make_customer(f"Karusel {i}"), self.item, baho=4, matn=f"m{i}")
+		c, out = self.render()
+		self.assertEqual(len(c.sharh["sharhlar"]), 10)
+		self.assertEqual(out.count("sf-rcard sf-rcard--clamp"), 10)
+		self.assertIn(f"Barcha sharhlarni ko‘rish ({c.sharh['soni']})", out)
 
 
 class SharhlarSahifaCase(UnitTestCase):
@@ -232,6 +300,16 @@ class SharhlarSahifaCase(UnitTestCase):
 		c = self.ctx(baho="99", tartib="zzz")
 		self.assertEqual((c.baho, c.tartib), (None, "yangi"))
 		self.assertFalse(c.get("noindex"))
+
+	def test_hrefs_urlencode_product_code(self):
+		code = "Sinov kod/#?x"
+		with patch("marketplace.storefront.get_product", return_value=frappe._dict(
+			code=code, name="N", images=[], thumb=None, price=0, no_price=True, price_from=False)):
+			c = self.ctx(item=code)
+		enc = "Sinov%20kod%2F%23%3Fx"
+		self.assertTrue(c.canonical_url.endswith("/sharhlar/" + enc), c.canonical_url)
+		self.assertTrue(all(ch["href"].startswith(f"{c.base}/sharhlar/{enc}") for ch in c.chips))
+		self.assertTrue(all(h.startswith(f"{c.base}/sharhlar/{enc}") for h in c.bar_href.values()))
 
 	def test_unknown_product_404(self):
 		with self.assertRaises(frappe.PageDoesNotExistError):

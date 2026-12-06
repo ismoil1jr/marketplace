@@ -1,3 +1,5 @@
+from urllib.parse import quote
+
 import frappe
 
 from marketplace import coin, customers, seo, sharh, storefront
@@ -18,7 +20,8 @@ def get_context(context):
 	data = sharh.tovar_sharhlari(shop.name, product.code, 0, SAHIFA, baho, tartib)
 
 	base = f"/s/{shop.name}"
-	page = f"{base}/sharhlar/{product.code}"
+	code_q = quote(product.code, safe="")
+	page = f"{base}/sharhlar/{code_q}"
 
 	def href(b, t):
 		q = "&".join(x for x in ((f"baho={b}" if b else ""), (f"tartib={t}" if t != "yangi" else "")) if x)
@@ -27,6 +30,7 @@ def get_context(context):
 	context.shop = shop
 	context.base = base
 	context.product = product
+	context.code_q = code_q
 	context.sharh = data
 	context.baho = baho
 	context.tartib = tartib
@@ -44,7 +48,7 @@ def get_context(context):
 	context.clear_href = href(None, tartib)
 
 	# Google: asl sahifa — so'rovsiz; filtr/tartib variantlari noindex,follow
-	url = seo.shop_url(shop.name, "sharhlar", product.code)
+	url = seo.shop_url(shop.name, "sharhlar", code_q)
 	context.canonical_url = url
 	context.noindex = 1 if (baho or tartib != "yangi") else 0
 	context.title_text = f"{product.name} — sharhlar"
@@ -57,7 +61,7 @@ def get_context(context):
 		seo.breadcrumbs(
 			("magazinlar.uz", seo.abs_url("/")),
 			(shop.shop_name, seo.shop_url(shop.name)),
-			(product.name, seo.shop_url(shop.name, "p", product.code)),
+			(product.name, seo.shop_url(shop.name, "p", quote(product.code, safe=""))),
 			("Sharhlar", url),
 		)
 	)

@@ -9,7 +9,7 @@
 {{ shop_top(shop, base, customer, on_catalog=False) }}
 <main class="sf-rpage" data-rpage data-item="{{ product.code }}" data-baho="{{ baho or '' }}" data-tartib="{{ tartib }}"
 	data-total="{{ sharh.royxat_soni }}" data-empty-text="Hozircha sharh yo‘q">
-	<a class="sf-rprod" href="{{ base }}/p/{{ product.code | urlencode }}">
+	<a class="sf-rprod" href="{{ base }}/p/{{ code_q }}">
 		<span class="sf-rprod__img">{% if product.thumb %}<img src="{{ product.thumb }}" alt="" width="64" height="80" decoding="async">{% else %}<svg aria-hidden="true"><use href="#i-image"/></svg>{% endif %}</span>
 		<span class="sf-rprod__text">
 			<b>{{ product.name }}</b>
@@ -41,7 +41,7 @@
 	</section>
 
 	<div class="sf-rbar" data-rbar>
-		<form class="sf-rsort" method="get" action="{{ base }}/sharhlar/{{ product.code | urlencode }}" data-rsort>
+		<form class="sf-rsort" method="get" action="{{ base }}/sharhlar/{{ code_q }}" data-rsort>
 			{% if baho %}<input type="hidden" name="baho" value="{{ baho }}">{% endif %}
 			<label class="sf-rsort__label"><span class="sf-sr-only">Saralash</span>
 				<select name="tartib" aria-label="Saralash">
@@ -53,7 +53,7 @@
 		<nav class="sf-rchips" aria-label="Baho bo‘yicha filtr" data-rchips>
 			{% for c in chips %}
 			{% if c.soni or c.active %}
-			<a class="sf-rchip{{ ' is-active' if c.active else '' }}" href="{{ c.href }}"{% if c.active %} aria-current="true"{% endif %}>{{ c.label }}<small>{{ c.soni }}</small></a>
+			<a class="sf-rchip{{ ' is-active' if c.active else '' }}" href="{{ c.href }}" aria-label="{{ c.label }}: {{ c.soni }} ta"{% if c.active %} aria-current="true"{% endif %}>{{ c.label }}<small>{{ c.soni }}</small></a>
 			{% else %}
 			<span class="sf-rchip is-off" aria-disabled="true">{{ c.label }}<small>0</small></span>
 			{% endif %}
