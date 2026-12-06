@@ -143,6 +143,23 @@ class SharhCase(UnitTestCase):
 		self.assertEqual(send.call_args.args[0], self.shop)
 		self.assertIn("Yaxshi", send.call_args.args[1])
 
+	def test_xabar_escapes_html(self):
+		doc = make_review(self.shop, self.customer, self.item, matn="<3 <b>x</b>")
+		with patch("marketplace.telegram_bot.send_to_shop") as send:
+			sharh.xabar(doc.name)
+		text = send.call_args.args[1]
+		self.assertIn("&lt;3", text)
+		self.assertNotIn("<b>", text)
+
+	def test_yozish_rechecks_with_locking_read(self):
+		import inspect
+
+		self.assertRegex(inspect.getsource(sharh.yozish), r"tabTovar Sharhi.*for update")
+		delivered_order(self.shop, self.customer, self.item)
+		make_review(self.shop, self.customer, self.item)  # parallel so'rov commit qilgan sharh
+		with self.assertRaises(frappe.ValidationError):
+			sharh.yozish(self.customer, self.shop, self.item, 5, "x")
+
 	def test_qisqa_ism(self):
 		self.assertEqual(
 			[sharh.qisqa_ism(x) for x in ("Ismoil Erkinov", "Ismoil", "", None)],

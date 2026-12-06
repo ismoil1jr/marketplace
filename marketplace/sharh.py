@@ -1,5 +1,7 @@
 """Tovar sharhlari: faqat yetkazib berilgan tovarga, har (do'kon, mijoz, tovar) uchun bitta, 2 marta tahrirlanadi."""
 
+import html
+
 import frappe
 from frappe import _
 from frappe.utils import cint, flt, get_datetime
@@ -102,6 +104,13 @@ def mening_sharhlarim(customer, shop):
 def yozish(customer, shop, item, baho, matn):
 	# Bir vaqtda kelgan ikki so'rov ikkalasi ham tekshiruvdan o'tmasligi uchun mijoz qatori qulflanadi
 	frappe.db.sql("select name from tabCustomer where name=%s for update", customer)
+	# REPEATABLE READ: oddiy o'qish eski snapshot'ni ko'radi — takroriy tekshiruv qulflovchi o'qish ("for update")
+	# bilan, ya'ni boshqa so'rov commit qilgan eng yangi qatorlarni ko'radi
+	if frappe.db.sql(
+		"select name from `tabTovar Sharhi` where shop=%s and customer=%s and item=%s for update",
+		(shop, customer, item),
+	):
+		frappe.throw(_("Bu tovarni hali olmagansiz yoki allaqachon baholagansiz"))
 	topilgan = next((r for r in baholanmagan(customer, shop) if r["item"] == item), None)
 	if not topilgan:
 		frappe.throw(_("Bu tovarni hali olmagansiz yoki allaqachon baholagansiz"))
@@ -175,6 +184,12 @@ def reytinglar(shop):
 	return {item: (round(flt(avg), 1), cint(n)) for item, avg, n in rows}
 
 
+def _e(text, limit=None):
+	"""Telegram HTML uchun: Frappe saqlashda matnni allaqachon ekranlagan bo'lishi mumkin — avval qaytarib, keyin ekranlaymiz."""
+	text = html.unescape(text or "")
+	return html.escape(text[:limit] if limit else text)
+
+
 def xabar(name):
 	"""Yangi sharh haqida do'konga Telegram xabari (fon ishi)."""
 	try:
@@ -182,7 +197,7 @@ def xabar(name):
 
 		doc = frappe.get_doc("Tovar Sharhi", name)
 		text = (
-			f"⭐ Yangi sharh: {doc.item_name} — {doc.baho}/5\n{(doc.matn or '')[:200]}\n"
+			f"⭐ Yangi sharh: {_e(doc.item_name)} — {doc.baho}/5\n{_e(doc.matn, 200)}\n"
 			f"{frappe.utils.get_url('/app/tovar-sharhi/' + name)}"
 		)
 		telegram_bot.send_to_shop(doc.shop, text, with_admin=False)
