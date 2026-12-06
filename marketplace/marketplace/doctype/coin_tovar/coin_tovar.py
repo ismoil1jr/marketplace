@@ -9,7 +9,7 @@ class CoinTovar(Document):
 
 	def validate(self):
 		if not self.shop:
-			frappe.throw(_("Do‘kon tanlanmagan"))
+			frappe.throw(_("Do‘konni tanlang"))
 		self.coin = cint(self.coin)
 		if self.coin <= 0:
 			frappe.throw(_("Narxi 0 dan katta bo‘lishi kerak"))

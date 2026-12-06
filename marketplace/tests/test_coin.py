@@ -414,6 +414,45 @@ class CoinShopCase(UnitTestCase):
 				{"doctype": "Coin Tovar", "nomi": "X", "rasm": "/files/test.png", "coin": 5}
 			).insert(ignore_permissions=True)
 
+	def test_admin_picks_shop_for_coin_tovar(self):
+		frappe.set_user("Administrator")
+		doc = frappe.get_doc(
+			{"doctype": "Coin Tovar", "shop": self.other_shop, "nomi": "Admin tanlagan", "rasm": "/files/test.png", "coin": 7}
+		).insert()
+		self.assertEqual(doc.shop, self.other_shop)
+
+	def test_admin_without_shop_gets_clear_message(self):
+		frappe.set_user("Administrator")
+		with self.assertRaises(frappe.ValidationError) as cm:
+			frappe.get_doc({"doctype": "Coin Tovar", "nomi": "X", "rasm": "/files/test.png", "coin": 5}).insert()
+		self.assertIn("Do‘konni tanlang", str(cm.exception))
+
+	def test_shop_user_cannot_pick_other_shop(self):
+		user = frappe.db.get_value("Shop Member", {"parenttype": "Shop", "parent": self.shop, "role": "Ega"}, "user")
+		self.assertTrue(user)
+		values = {"doctype": "Coin Tovar", "shop": self.other_shop, "nomi": "Boshqa do'kon", "rasm": "/files/test.png", "coin": 7}
+		frappe.set_user(user)
+		try:
+			# ruxsat tekshiruvi boshqa do'kon hujjatini yaratishga yo'l qo'ymaydi
+			with self.assertRaises(frappe.PermissionError):
+				frappe.get_doc(values).insert()
+			# ruxsat tekshiruvi o'tkazilsa ham set_shop do'konni o'zinikiga majburlaydi
+			doc = frappe.get_doc(values).insert(ignore_permissions=True)
+		finally:
+			frappe.set_user("Administrator")
+		self.assertEqual(doc.shop, self.shop)
+
+	def test_coin_tovar_shop_field_form_rules(self):
+		"""Desk formasi: do'kon maydoni JSON'da faqat o'qiladi (sotuvchi), admin uchun coin_tovar.js ochadi va majburiy qiladi."""
+		import os
+
+		self.assertEqual(frappe.get_meta("Coin Tovar").get_field("shop").read_only, 1)
+		js = frappe.get_app_path("marketplace", "marketplace", "doctype", "coin_tovar", "coin_tovar.js")
+		self.assertTrue(os.path.exists(js))
+		src = open(js).read()
+		for needle in ("System Manager", "Marketplace Manager", '"read_only"', '"reqd"'):
+			self.assertIn(needle, src)
+
 	def test_murojaat_manba_has_coin(self):
 		opts = frappe.get_meta("Murojaat").get_field("manba").options.split("\n")
 		self.assertIn("Coin", opts)
