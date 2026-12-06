@@ -195,3 +195,152 @@ class CoinHolatCase(UnitTestCase):
 		self.assertEqual(self._refunds(m), 0)
 		self._set_holat(cb, "Bekor")
 		self.assertEqual(self._refunds(m), 1)
+
+
+class CoinMinorCase(UnitTestCase):
+	"""Mayda tuzatishlar: yopilgan coin buyurtma, «Buyurtmani ko‘rish» havolasi, kirish kartasi yopilganda fokus,
+	upakovkachi/kuryerda sovg'a rasmi, soatlik «Buyurtmalar» belgisi butun jadvalni ko'rmaydi, kuryer ro'yxati chegarasi."""
+
+	setUp = CoinHolatCase.setUp
+	tearDown = CoinHolatCase.tearDown
+	_buy = CoinHolatCase._buy
+
+	def _flag(self, so):
+		return frappe.db.get_value("Sales Order", so, "mp_buyurtmalarda")
+
+	# ---------- Yopilgan (Closed) coin buyurtma ----------
+
+	def test_closed_coin_order_leaves_buyurtmalar_and_has_customer_state(self):
+		from erpnext.selling.doctype.sales_order.sales_order import update_status
+
+		from marketplace import orders
+
+		_m, _cb, so = self._buy("+998900000871")
+		self.assertEqual(self._flag(so), 1)
+		update_status("Closed", so)
+		self.assertEqual(self._flag(so), 0)
+		orders.sync_buyurtmalar_flags(full=True)
+		self.assertEqual(self._flag(so), 0)
+		state = orders.order_state(frappe.get_doc("Sales Order", so))
+		self.assertEqual(state, ("closed", "Yopilgan"))
+		self.assertNotIn("closed", orders.ACTIVE_STATES)
+		# Qayta ochilsa — yana «Buyurtmalar»da
+		update_status("Draft", so)
+		self.assertEqual(self._flag(so), 1)
+
+	def test_closed_state_has_pill_style_and_no_contact_promise(self):
+		from pathlib import Path
+
+		app = Path(__file__).resolve().parents[1]
+		css = (app / "public/css/storefront.css").read_text(encoding="utf-8")
+		self.assertIn(".sf-status--closed", css)
+		page = (app / "www/storefront/order.html").read_text(encoding="utf-8")
+		self.assertIn('order.state not in ("delivered", "closed")', page)
+
+	# ---------- Muvaffaqiyat xabari: «Buyurtmani ko‘rish» ----------
+
+	def test_coin_success_links_to_order_page(self):
+		from pathlib import Path
+
+		html = frappe.render_template(
+			'{% from "marketplace/templates/storefront/macros.html" import coin_tovar_card %}{{ coin_tovar_card(t) }}',
+			{"t": {"name": "CT-X", "nomi": "Sovg‘a", "coin": 5, "qoldi": 3, "yetadi": True, "kerak": 0}},
+		)
+		self.assertRegex(html, r'<a [^>]*data-coin-order[^>]*hidden[^>]*>Buyurtmani ko‘rish</a>')
+		js = (Path(__file__).resolve().parents[1] / "public/js/storefront.js").read_text(encoding="utf-8")
+		block = js[js.index("function initCoin()") : js.index("function initReviewCarousel()")]
+		self.assertIn("[data-coin-order]", block)
+		self.assertIn('startsWith("/s/")', block)
+
+	# ---------- Kirish kartasi yopilganda fokus sarlavhaga ----------
+
+	def test_intro_close_moves_focus_to_hero_heading(self):
+		from pathlib import Path
+
+		app = Path(__file__).resolve().parents[1]
+		page = (app / "www/storefront/coin.html").read_text(encoding="utf-8")
+		self.assertRegex(page, r'<h2 class="cn-hero__title" tabindex="-1">')
+		js = (app / "public/js/storefront.js").read_text(encoding="utf-8")
+		start = js.index("[data-coin-intro-close]")
+		block = js[start : start + 900]
+		self.assertIn(".cn-hero__title", block)
+		self.assertIn(".focus(", block)
+
+	# ---------- Upakovkachi va kuryer: sovg'a rasmi ----------
+
+	def test_packer_and_courier_see_gift_image(self):
+		from marketplace import kuryer
+
+		t = frappe.get_doc("Coin Tovar", make_coin_tovar(self.shop, coin=5, soni=0))
+		self.assertEqual(kuryer._line_images([t.item])[t.item][0]["src"], "/files/test.png")
+		t.rasm = "/files/yangi-rasm.png"
+		t.save(ignore_permissions=True)
+		self.assertEqual(kuryer._line_images([t.item])[t.item][0]["src"], "/files/yangi-rasm.png")
+
+	# ---------- Soatlik «Buyurtmalar» belgisi ----------
+
+	def test_hourly_flag_sync_uses_indexed_predicates_and_pk_updates(self):
+		from frappe.utils import add_days, now_datetime
+
+		from marketplace import orders
+
+		_m, _cb, fresh = self._buy("+998900000872")
+		_m, _cb, old = self._buy("+998900000873")
+		_m, _cb, stale = self._buy("+998900000874")
+		frappe.db.set_value("Sales Order", old, "creation", add_days(now_datetime(), -90), update_modified=False)
+		frappe.db.set_value("Sales Order", stale, "creation", add_days(now_datetime(), -90), update_modified=False)
+		# Siljish: yangisi va eskisi belgisiz qolgan, «stale» — bekor bo'lgan, lekin belgisi qolgan
+		frappe.db.set_value("Sales Order", fresh, "mp_buyurtmalarda", 0, update_modified=False)
+		frappe.db.set_value("Sales Order", old, "mp_buyurtmalarda", 0, update_modified=False)
+		frappe.db.set_value("Sales Order", stale, {"payment_status": "Bekor", "mp_buyurtmalarda": 1}, update_modified=False)
+
+		real_sql = frappe.db.sql
+		seen = []
+
+		def spy(query, *args, **kwargs):
+			seen.append(" ".join(str(query).split()).lower())
+			return real_sql(query, *args, **kwargs)
+
+		with patch.object(frappe.db, "sql", side_effect=spy):
+			orders.sync_buyurtmalar_flags()
+		self.assertEqual((self._flag(fresh), self._flag(stale)), (1, 0))
+		self.assertEqual(self._flag(old), 0)  # eski va belgisiz — soatlikda ko'rilmaydi (to'liq — migrate'da)
+		so_queries = [q for q in seen if "`tabsales order`" in q]
+		self.assertTrue(so_queries)
+		for q in so_queries:
+			self.assertNotIn("for update", q)
+			if q.startswith("update"):
+				self.assertRegex(q, r"where name in (%s|\()")
+			else:
+				self.assertRegex(q, r"mp_buyurtmalarda = 1|creation >=")
+		orders.sync_buyurtmalar_flags(full=True)
+		self.assertEqual(self._flag(old), 1)
+
+	def test_after_migrate_runs_full_flag_sync(self):
+		import inspect
+
+		src = inspect.getsource(setup.after_migrate)
+		self.assertIn("sync_buyurtmalar_flags(full=True)", src)
+
+	# ---------- Kuryer ro'yxati chegarasi ----------
+
+	def test_courier_queries_are_capped(self):
+		from marketplace import kuryer
+
+		real = frappe.get_list
+		limits = []
+
+		def spy(doctype, *args, **kwargs):
+			if doctype == "Sales Order":
+				limits.append((kwargs.get("limit_page_length"), kwargs.get("fields")))
+			return real(doctype, *args, **kwargs)
+
+		with patch("frappe.get_list", side_effect=spy):
+			for tab in ("active", "done"):
+				kuryer._rows(self.shop, tab, ["name"])
+				kuryer._count(self.shop, tab)
+		self.assertTrue(limits)
+		for limit, fields in limits:
+			aggregate = any(isinstance(f, dict) for f in fields or [])
+			self.assertTrue(aggregate or (limit and 0 < limit <= kuryer.ROW_CAP), (limit, fields))
+		self.assertLessEqual(kuryer.ROW_CAP, 500)

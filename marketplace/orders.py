@@ -679,11 +679,16 @@ def coin_order_sync(doc, method=None):
 # Dokon yon panelidagi «Buyurtmalar» va sotuvchining Sales Order ro'yxati: to'lovi kutilayotgan buyurtmalar
 # (avvalgidek) + hali topshirilmagan coin buyurtmalar (ular «To'langan» — coin bilan). Frappe ro'yxati va yon panel
 # filtrlari OR'ni bilmaydi, shuning uchun saqlanadigan belgi: mp_buyurtmalarda. Uning qoidasi — bitta SQL ifoda;
-# Sales Order on_change'da (saqlash, submit, bekor qilish, db_set — to'lov holati, ERPNext yetkazish foizi) va
-# har soat butun jadval bo'yicha (sync_buyurtmalar_flags) qayta hisoblanadi.
+# Sales Order on_change'da (saqlash, submit, bekor qilish, db_set — to'lov holati, ERPNext yetkazish foizi, «Close»)
+# va har soat (sync_buyurtmalar_flags — faqat indeksli shartlar bilan) qayta hisoblanadi. Yopilgan (Closed) coin
+# buyurtma — ish tugagan: ro'yxatdan chiqadi (qayta ochilsa — qaytadi).
 BUYURTMALAR_SQL = """(case when ifnull(payment_method, '') = 'Coin'
-	then (docstatus = 1 and ifnull(payment_status, '') != 'Bekor' and ifnull(per_delivered, 0) < 100)
+	then (docstatus = 1 and ifnull(payment_status, '') != 'Bekor' and ifnull(per_delivered, 0) < 100
+		and ifnull(status, '') != 'Closed')
 	else ifnull(payment_status, '') = 'Kutilmoqda' end)"""
+# Soatlik tekshiruv: belgisiz qolgan buyurtma faqat shu kunlar ichida yaratilganlardan qidiriladi (creation indeksi)
+FLAG_SYNC_DAYS = 30
+FLAG_SYNC_BATCH = 500
 
 
 def sync_buyurtmalar_flag(doc, method=None):
@@ -694,6 +699,22 @@ def sync_buyurtmalar_flag(doc, method=None):
 	)
 
 
-def sync_buyurtmalar_flags():
-	"""Barcha buyurtmalar: migrate'dan keyin (yangi maydon) va har soat — biror yo'l on_change'ni chetlab o'tgan bo'lsa ham."""
-	frappe.db.sql(f"update `tabSales Order` set mp_buyurtmalarda = {BUYURTMALAR_SQL} where mp_buyurtmalarda != {BUYURTMALAR_SQL}")
+def sync_buyurtmalar_flags(full=False):
+	"""Biror yo'l on_change'ni chetlab o'tgan bo'lsa ham belgi to'g'rilanadi. full — butun jadval (migrate'dan keyin:
+	yangi maydon yoki qoida o'zgargan). Soatlik (full=False) butun jadvalni ko'rmaydi va qulflamaydi: qulfsiz o'qish
+	faqat indeksli shartlar bilan — belgisi borlari (oz: ochiq buyurtmalar) va oxirgi FLAG_SYNC_DAYS kundagilar,
+	yozish — faqat topilgan qatorlarga, birlamchi kalit bo'yicha (qiymat yozish paytidagi holatdan qayta hisoblanadi)."""
+	if full:
+		frappe.db.sql(f"update `tabSales Order` set mp_buyurtmalarda = {BUYURTMALAR_SQL} where mp_buyurtmalarda != {BUYURTMALAR_SQL}")
+		return
+	since = add_days(now_datetime(), -FLAG_SYNC_DAYS)
+	names = frappe.db.sql_list(f"select name from `tabSales Order` where mp_buyurtmalarda = 1 and not {BUYURTMALAR_SQL}")
+	names += frappe.db.sql_list(
+		f"select name from `tabSales Order` where creation >= %s and ifnull(mp_buyurtmalarda, 0) = 0 and {BUYURTMALAR_SQL}",
+		(since,),
+	)
+	for i in range(0, len(names), FLAG_SYNC_BATCH):
+		frappe.db.sql(
+			f"update `tabSales Order` set mp_buyurtmalarda = {BUYURTMALAR_SQL} where name in %s and mp_buyurtmalarda != {BUYURTMALAR_SQL}",
+			(tuple(names[i : i + FLAG_SYNC_BATCH]),),
+		)

@@ -768,7 +768,7 @@ def after_migrate():
 	fill_tovar_ids()
 	from marketplace.orders import sync_buyurtmalar_flags
 
-	sync_buyurtmalar_flags()
+	sync_buyurtmalar_flags(full=True)  # butun jadval (qoida yoki maydon o'zgargan bo'lishi mumkin); soatligi — faqat indeksli
 	# Tovar qo'shishda kichik dialog emas, to'liq (soddalashtirilgan) forma ochilsin
 	if not frappe.db.exists("Property Setter", {"doc_type": "Item", "property": "quick_entry"}):
 		make_property_setter("Item", None, "quick_entry", "0", "Check", for_doctype=True, validate_fields_for_doctype=False)

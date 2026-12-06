@@ -1178,10 +1178,13 @@ html.sf-noscroll, html.sf-noscroll body { overflow: hidden; }
 .sf-status--paid, .sf-status--delivered { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
 .sf-status--cod { background: color-mix(in srgb, #C98A12 18%, transparent); color: #9A6608; }
 .sf-status--cancelled { background: color-mix(in srgb, var(--sale) 14%, transparent); color: var(--sale); }
+/* Yopilgan (do'kon ERPNext'da «Close» qilgan): ish tugagan — betaraf kulrang */
+.sf-status--closed { background: color-mix(in srgb, var(--muted) 16%, transparent); color: var(--muted); }
 .layout-story .sf-status--waiting { color: #E8B04A; }
 .layout-story .sf-status--cod { color: #E8B04A; }
 .layout-story .sf-status--paid, .layout-story .sf-status--delivered { color: #6FCB9C; }
 .layout-story .sf-status--cancelled { color: #F07B72; }
+.layout-story .sf-status--closed { color: #B9B6AE; }
 
 .sf-receipt__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
 .sf-receipt__head h2 { margin: 0; }
@@ -1718,6 +1721,9 @@ html.sf-noscroll, html.sf-noscroll body { overflow: hidden; }
 .cn-done { display: flex; align-items: flex-start; gap: 8px; margin: auto 0 0; padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--pf-green) 12%, var(--surface)); color: var(--pf-green); font-size: 14px; font-weight: 600; line-height: 1.35; animation: gl-step-in .3s var(--pf-ease) both; }
 .cn-done[hidden] { display: none; }
 .cn-done svg { flex: none; width: 20px; height: 20px; margin-top: 1px; }
+.cn-done__text { display: grid; gap: 4px; }
+.cn-done__link { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.cn-done__link[hidden] { display: none; }
 .cn-item.is-done { border-color: var(--pf-green); }
 .sf-confirm--ok .sf-share__panel .sf-confirm__yes { background: var(--brand); }
 .sf-confirm--ok .sf-share__panel .sf-confirm__no { background: var(--bg); color: var(--ink); }

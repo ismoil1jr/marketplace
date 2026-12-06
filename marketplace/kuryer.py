@@ -41,22 +41,32 @@ def _filters(shop, tab):
 	return {**base, "per_delivered": ["<", 100], "payment_status": ["!=", "Bekor"]}, COURIER_READY_OR
 
 
+# Bazadan bir so'rovda ko'pi bilan shuncha qator: faol ro'yxat odatda o'nlab, topshirilganlar esa yillar davomida o'sadi
+ROW_CAP = 500
+
+
 def _rows(shop, tab, fields, order_by="creation desc", limit=0):
 	"""Ro'yxat qatorlari. Faol ro'yxat — faqat kuryerga chiqqanlari (permissions.courier_ready): or_filters kengroq
 	(coin bilan olingan sovg'a ham «To'langan», lekin menejer «Oladi»sini kutadi) — aniq saralash shu yerda."""
 	filters, or_filters = _filters(shop, tab)
+	cap = min(limit or ROW_CAP, ROW_CAP)
 	if tab == "done":
-		return frappe.get_list("Sales Order", filters=filters, fields=fields, order_by=order_by, limit_page_length=limit)
+		return frappe.get_list("Sales Order", filters=filters, fields=fields, order_by=order_by, limit_page_length=cap)
 	need = ["mp_aloqa_natija", "payment_status", "payment_method"]
 	rows = frappe.get_list(
 		"Sales Order", filters=filters, or_filters=or_filters, fields=list(dict.fromkeys(fields + need)), order_by=order_by,
-		limit_page_length=0,
+		limit_page_length=ROW_CAP,
 	)
 	rows = [r for r in rows if courier_ready(r)]
 	return rows[:limit] if limit else rows
 
 
 def _count(shop, tab):
+	if tab == "done":
+		# Topshirilganlar — qatorlarni o'qimay, bazada sanaladi (ruxsat shartlari bilan)
+		filters, _or = _filters(shop, tab)
+		row = frappe.get_list("Sales Order", filters=filters, fields=[{"COUNT": "*", "as": "n"}])
+		return cint(row[0].n) if row else 0
 	return len(_rows(shop, tab, ["name"]))
 
 

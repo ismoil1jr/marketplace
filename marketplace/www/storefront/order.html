@@ -26,7 +26,7 @@
 		<h2>Rahmat! Buyurtmangiz qabul qilindi</h2>
 		<p class="sf-muted">
 			{% if order.coin %}Sovg‘a do‘kon coin’lari bilan olindi — to‘lov kerak emas.{% elif order.payment_status == "To'langan" %}To‘lov qabul qilindi.{% else %}To‘lov: naqd pul, {{ "kuryerga yetkazilganda" if order.delivery_method == "Kuryer" else "mahsulotni olganingizda" }}.{% endif %}
-			{% if order.state != "delivered" %}{{ shop.shop_name }} tez orada siz bilan bog‘lanadi.{% endif %}
+			{% if order.state not in ("delivered", "closed") %}{{ shop.shop_name }} tez orada siz bilan bog‘lanadi.{% endif %}
 		</p>
 	</section>
 	{% else %}

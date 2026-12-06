@@ -337,6 +337,7 @@ scheduler_events = {
 		"marketplace.otp.cleanup_expired",
 		"marketplace.orders.cancel_abandoned",
 		# Desk «Buyurtmalar» belgisi: on_change'ni chetlab o'tgan yozuvlar (to'g'ridan-to'g'ri SQL) bo'lsa ham to'g'rilanadi
+		# (faqat belgisi borlar va oxirgi 30 kun — butun jadval emas; to'liq tekshiruv — after_migrate)
 		"marketplace.orders.sync_buyurtmalar_flags",
 		# Sotuv paneli: qayta qo'ng'iroq sanasi kelgan buyurtmalar — menejerga eslatma
 		"marketplace.sotuv.api.remind_callbacks",

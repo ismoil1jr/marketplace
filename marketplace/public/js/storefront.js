@@ -1680,14 +1680,19 @@
 		let balance = Number(root.dataset.balance) || 0;
 		let busy = false;
 
-		// Tushuntirish kartasi: ✕ — silliq yo'qoladi va shu brauzerda boshqa chiqmaydi (localStorage bo'lmasa — faqat shu sessiyada)
+		// Tushuntirish kartasi: ✕ — silliq yo'qoladi va shu brauzerda boshqa chiqmaydi (localStorage bo'lmasa — faqat shu sessiyada).
+		// Tugma yo'qolgach fokus hujjat boshiga tushib qolmasin — keyingi sarlavhaga (hero) o'tadi
 		const intro = $("[data-coin-intro-close]", root)?.closest(".cn-intro");
 		intro?.querySelector("[data-coin-intro-close]").addEventListener("click", () => {
 			try { localStorage.setItem(intro.dataset.key, "1"); } catch { /* xotira yo'q */ }
+			const done = () => {
+				intro.remove();
+				$(".cn-hero__title", root)?.focus();
+			};
 			const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-			if (calm) return intro.remove();
+			if (calm) return done();
 			intro.classList.add("is-closing");
-			setTimeout(() => intro.remove(), 250);
+			setTimeout(done, 250);
 		});
 
 		// Tovar galereyasi: nuqtalar joriy rasmga ergashadi, strelkalar lentani bitta rasmga suradi
@@ -1835,6 +1840,12 @@
 					card.dataset.qoldi = Math.max((Number(card.dataset.qoldi) || 0) - 1, 0);
 					card.classList.add("is-done");
 					btn.hidden = true;
+					// Buyurtma sahifasi (manzilni yozish/tasdiqlash): faqat o'z saytimizdagi yo'l
+					const orderLink = $("[data-coin-order]", card);
+					if (orderLink && typeof r.url === "string" && r.url.startsWith("/s/")) {
+						orderLink.href = r.url;
+						orderLink.hidden = false;
+					}
 					$("[data-coin-done]", card).hidden = false;
 					addHistory(nomi, price);
 				} catch (e) {

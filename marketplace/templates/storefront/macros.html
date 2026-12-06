@@ -440,7 +440,8 @@
 		{% if t.tavsif %}<p>{{ t.tavsif | e }}</p>{% endif %}
 		<p class="gl-err cn-err" role="alert" data-coin-err hidden></p>
 		<button type="button" class="gl-btn cn-buy" data-coin-buy{% if tugagan or not t.yetadi %} disabled{% endif %}>{% if tugagan %}Tugagan{% elif t.yetadi %}Coin bilan olish{% else %}Yana {{ t.kerak }} coin kerak{% endif %}</button>
-		<p class="cn-done" role="status" data-coin-done hidden><svg aria-hidden="true"><use href="#i-check"/></svg><span>Sotib oldingiz, menejerimiz siz bilan bog‘lanadi</span></p>
+		{#- Havola (coin_ol javobidagi url) — buyurtma sahifasi: manzilni yozish/tasdiqlash (storefront.js) -#}
+		<div class="cn-done" role="status" data-coin-done hidden><svg aria-hidden="true"><use href="#i-check"/></svg><span class="cn-done__text"><span>Sotib oldingiz, menejerimiz siz bilan bog‘lanadi</span><a class="cn-done__link" data-coin-order hidden>Buyurtmani ko‘rish</a></span></div>
 	</div>
 </article>{% endautoescape %}
 {% endmacro %}
