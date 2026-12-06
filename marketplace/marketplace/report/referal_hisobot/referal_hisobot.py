@@ -50,8 +50,8 @@ def get_data(filters):
 			m.phone AS telefon,
 			SUM(h.turi = 'Referal') AS yangi,
 			SUM(h.turi = 'Referal: oldin bor') AS oldin_bor,
-			SUM(CASE WHEN h.miqdor > 0 THEN h.miqdor ELSE 0 END) AS olgan,
-			-SUM(CASE WHEN h.miqdor < 0 THEN h.miqdor ELSE 0 END) AS sarflagan,
+			SUM(CASE WHEN h.miqdor > 0 AND h.turi != 'Qaytarildi' THEN h.miqdor ELSE 0 END) AS olgan,
+			-SUM(CASE WHEN h.miqdor < 0 OR h.turi = 'Qaytarildi' THEN h.miqdor ELSE 0 END) AS sarflagan,
 			m.coin AS qoldiq
 		FROM `tabCoin Harakati` h
 		INNER JOIN `tabSayt Mijozi` m ON m.name = h.sayt_mijozi

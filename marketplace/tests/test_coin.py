@@ -563,6 +563,19 @@ class ReferalHisobotCase(UnitTestCase):
 			["sayt_mijozi", "telefon", "yangi", "oldin_bor", "olgan", "sarflagan", "qoldiq"],
 		)
 
+	def test_refunded_purchase_is_neither_earned_nor_spent(self):
+		m, cust = make_customer_member(self.shop, "+998900000541")
+		frappe.db.set_value("Sayt Mijozi", m, "coin", 30)  # boshlang'ich balans — daftarsiz, olganga kirmasin
+		with patch("marketplace.sotuv.murojaat._notify"):
+			r = coin.sotib_ol(cust, self.shop, make_coin_tovar(self.shop, coin=30))
+		b = frappe.get_doc("Coin Buyurtma", r["buyurtma"])
+		b.holat = "Bekor"
+		b.save(ignore_permissions=True)
+		coin.harakat(m, 5, "Referal", dost_telefon="+998900000542")
+		_, data = self._run({"shop": self.shop})
+		row = next(x for x in data if x["sayt_mijozi"] == m)
+		self.assertEqual((row["olgan"], row["sarflagan"], row["qoldiq"]), (5, 0, 35))
+
 	def test_no_ledger_rows_excluded_and_sorted(self):
 		empty = make_sayt_mijozi(self.shop, "+998900000511")
 		a = make_sayt_mijozi(self.shop, "+998900000512")
