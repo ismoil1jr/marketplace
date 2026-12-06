@@ -933,6 +933,10 @@ html.sf-noscroll, html.sf-noscroll body { overflow: hidden; }
 .sf-box h2, .sf-h2 { margin: 0 0 6px; font-size: 18px; }
 .sf-h2 { margin: 22px 0 12px; }
 .sf-box > p { margin: 0 0 14px; }
+.sf-oferta h2 { margin: 18px 0 6px; font-size: 16px; }
+.sf-oferta h2:first-child { margin-top: 0; }
+.sf-oferta p { margin: 0 0 10px; line-height: 1.55; }
+.sf-oferta a { color: var(--brand); }
 .sf-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .sf-field { display: grid; gap: 6px; margin-bottom: 12px; }
 .sf-field > span, .sf-label { font-size: 14px; color: var(--ink); }
@@ -1206,6 +1210,11 @@ html.sf-noscroll, html.sf-noscroll body { overflow: hidden; }
 
 .gl-fine { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; text-align: center; }
 .gl-fine--rule { margin-top: 2px; padding-top: 16px; border-top: 1px solid var(--line); }
+.gl-check { display: flex; align-items: flex-start; gap: 10px; margin: 2px 0 0; color: var(--muted); font-size: 13px; line-height: 1.45; cursor: pointer; }
+.gl-check input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--brand); cursor: pointer; }
+.gl-check a { color: var(--brand); font-weight: 500; }
+.gl-check input:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.layout-story .gl-check a { color: color-mix(in srgb, var(--brand) 50%, #fff); }
 .gl-fine a, .gl-textbtn { color: var(--brand); font-weight: 500; }
 .layout-story .gl-fine a, .layout-story .gl-textbtn, .layout-story .gl-resend:not([disabled]) { color: color-mix(in srgb, var(--brand) 50%, #fff); }
 .gl-secure { display: flex; align-items: center; justify-content: center; gap: 7px; margin: -4px 0 0; color: var(--muted); font-size: 13px; }

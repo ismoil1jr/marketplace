@@ -1,0 +1,15 @@
+{% extends "marketplace/templates/storefront/base.html" %}
+
+{% block title %}{% autoescape true %}Ommaviy oferta — {{ shop.shop_name }}{% endautoescape %}{% endblock %}
+{% block body_class %}page-privacy page-oferta layout-{{ shop.layout }}{% endblock %}
+
+{% block content %}
+<div class="sf-narrow">
+	<header class="sf-pagehead">
+		<a class="sf-round" href="{{ base }}" aria-label="Do‘konga qaytish"><svg><use href="#i-back"/></svg></a>
+		<h1>Ommaviy oferta</h1>
+	</header>
+
+	<section class="sf-box sf-oferta">{{ oferta_html }}</section>
+</div>
+{% endblock %}

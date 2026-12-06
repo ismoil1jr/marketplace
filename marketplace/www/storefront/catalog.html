@@ -23,6 +23,6 @@
 	</nav>
 	{% endif %}
 	{% if shop.phone %}<p class="sf-foot__call">Call-center: <a href="tel:{{ shop.phone_href }}">{{ shop.phone }}</a></p>{% endif %}
-	<p class="sf-foot__legal">© {{ shop.shop_name }} · <a href="/s/{{ shop.name | urlencode }}/maxfiylik">Maxfiylik siyosati</a></p>
+	<p class="sf-foot__legal">© {{ shop.shop_name }} · <a href="/s/{{ shop.name | urlencode }}/maxfiylik">Maxfiylik siyosati</a> · <a href="/s/{{ shop.name | urlencode }}/oferta">Ommaviy oferta</a></p>
 </footer>
 {% endautoescape %}{% endblock %}

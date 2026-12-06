@@ -140,6 +140,7 @@ website_route_rules = [
 	{"from_route": "/s/<shop>/profil/malumotlar", "to_route": "storefront/profil_info"},
 	# Meta (Instagram) lead-formasi uchun majburiy havola — har bir do'konning o'zi
 	{"from_route": "/s/<shop>/maxfiylik", "to_route": "storefront/privacy"},
+	{"from_route": "/s/<shop>/oferta", "to_route": "storefront/oferta"},
 ]
 
 # Uninstallation

@@ -7,6 +7,7 @@ import json
 
 import frappe
 from frappe.rate_limiter import rate_limit
+from frappe.utils import cint
 
 from marketplace import customers, orders, phone_login, storefront, tg_login
 
@@ -56,7 +57,7 @@ def me():
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 @rate_limit(limit=30, seconds=3600)
-def sms_code(shop, phone, captcha, purpose="login", path=""):
+def sms_code(shop, phone, captcha, purpose="login", path="", oferta=0):
 	"""SMS kod yuboradi. purpose: "login" — kirish, "phone" — profilda raqamni o'zgartirish (kirgan mijoz)."""
 	storefront.get_shop(shop)
 	if not phone_login.enabled():
@@ -64,6 +65,7 @@ def sms_code(shop, phone, captcha, purpose="login", path=""):
 			frappe.cache.set_value("mp_sms_keys_missing_logged", 1, expires_in_sec=3600)
 			frappe.log_error("SMSFLY yoki Turnstile kalitlari kiritilmagan (Marketplace Settings)", "Marketplace SMS")
 		frappe.throw(frappe._("Kirish vaqtincha ishlamayapti. Birozdan keyin qayta urinib ko‘ring."), title=frappe._("SMS"))
+	phone_login.check_oferta(purpose, oferta)
 	if purpose == "phone":
 		return phone_login.send_code(phone, captcha, phone_login.PHONE_CHANGE, customer=_require_customer().customer)
 	return phone_login.send_code(phone, captcha, phone_login.LOGIN, return_path=path)
@@ -71,9 +73,9 @@ def sms_code(shop, phone, captcha, purpose="login", path=""):
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 @rate_limit(limit=40, seconds=600)
-def sms_login(shop, phone, code, rid):
+def sms_login(shop, phone, code, rid, oferta=0):
 	"""Kod to'g'ri — sessiya ochiladi (cookie shu javob bilan ketadi). need_name — yangi mijoz ismini yozadi."""
-	return phone_login.login(phone, code, rid, shop=storefront.get_shop(shop).name)
+	return phone_login.login(phone, code, rid, shop=storefront.get_shop(shop).name, oferta=cint(oferta))
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])

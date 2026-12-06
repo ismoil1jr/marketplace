@@ -1150,6 +1150,9 @@
 		const purpose = flow.dataset.purpose;
 		const steps = Object.fromEntries($$("[data-step]", flow).map((el) => [el.dataset.step, el]));
 		const phoneIn = $("[data-phone]", flow), sendBtn = $("[data-send]", flow);
+		const ofertaBox = $("[data-oferta]", flow); // faqat kirishda: ommaviy ofertaga rozilik belgisi
+		const ofertaOk = () => !ofertaBox || ofertaBox.checked;
+		const canSend = () => phoneDigits(phoneIn.value).length === 9 && ofertaOk();
 		const codeIn = $("[data-code]", flow), cells = $("[data-cells]", flow), otpBox = $("[data-otp]", flow);
 		const resendBtn = $("[data-resend]", flow), timerEl = $("[data-timer]", flow);
 		const dark = document.body.classList.contains("layout-story");
@@ -1168,9 +1171,10 @@
 		phoneIn.addEventListener("input", () => {
 			const d = phoneDigits(phoneIn.value);
 			phoneIn.value = formatPhone(d);
-			sendBtn.disabled = d.length !== 9 || busy;
+			sendBtn.disabled = !canSend() || busy;
 			setErr("");
 		});
+		if (ofertaBox) ofertaBox.addEventListener("change", () => { sendBtn.disabled = !canSend() || busy; setErr(""); });
 		phoneIn.addEventListener("keydown", (e) => { if (e.key === "Enter" && !sendBtn.disabled) { e.preventDefault(); sendBtn.click(); } });
 
 		// Turnstile vidjeti: odatda o'zi bir soniyada o'tadi, shubhali bo'lsa «Men robot emasman» belgisini so'raydi
@@ -1207,6 +1211,7 @@
 				const r = await api("sms_code", {
 					shop: SF.shop, phone: req.phone, captcha: token,
 					purpose: purpose === "phone" ? "phone" : "login", path: location.pathname,
+					...(ofertaBox && ofertaBox.checked ? { oferta: 1 } : {}),
 				});
 				req.rid = r.rid;
 				req.length = r.length || 4;
@@ -1222,7 +1227,7 @@
 			} finally {
 				busy = false;
 				btn.classList.remove("is-busy");
-				if (current === "phone") sendBtn.disabled = phoneDigits(phoneIn.value).length !== 9;
+				if (current === "phone") sendBtn.disabled = !canSend();
 			}
 		}
 
@@ -1283,6 +1288,7 @@
 			otpBox.classList.add("is-busy");
 			try {
 				const data = { phone: req.phone, code: codeIn.value, rid: req.rid };
+				if (purpose !== "phone" && ofertaBox && ofertaBox.checked) data.oferta = 1;
 				const r = purpose === "phone" ? await api("change_phone", data) : await api("sms_login", { shop: SF.shop, ...data });
 				otpBox.classList.add("is-ok");
 				clearInterval(timer);

@@ -14,6 +14,7 @@
   "first_login",
   "login_count",
   "device",
+  "oferta_rozilik",
   "shop",
   "sb_telegram",
   "photo",
@@ -82,6 +83,12 @@
    "fieldname": "device",
    "fieldtype": "Data",
    "label": "Oxirgi qurilma",
+   "read_only": 1
+  },
+  {
+   "fieldname": "oferta_rozilik",
+   "fieldtype": "Datetime",
+   "label": "Ofertaga rozilik",
    "read_only": 1
   },
   {

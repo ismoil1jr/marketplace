@@ -1,0 +1,19 @@
+{% autoescape true %}
+<h2>1. Umumiy qoidalar</h2>
+<p>Ushbu hujjat — {{ seller }} (keyingi o‘rinlarda «Sotuvchi») tomonidan {{ site }}{{ base }} sahifasida e’lon qilingan ommaviy oferta. Saytda ro‘yxatdan o‘tish yoki buyurtma berish — ushbu shartlarga rozilik bildirishni anglatadi.</p>
+
+<h2>2. Buyurtma va to‘lov</h2>
+<p>Tovar narxlari saytda ko‘rsatiladi. Buyurtma uchun to‘lov Click yoki Payme orqali yoki naqd pulda qabul qilinadi.</p>
+
+<h2>3. Yetkazib berish</h2>
+<p>Yetkazib berish shartlari va muddati tovar sahifasida ko‘rsatiladi; savollar bo‘yicha call-center orqali aniqlashtirish mumkin.</p>
+
+<h2>4. Qaytarish</h2>
+<p>To‘langan buyurtmani mijoz qabul qilishi shart. Sotuvchi mijoz murojaatini ko‘rib chiqib, ayrim hollarda pulni qaytarishi mumkin{% if has_komissiya %}; bunda to‘langan summadan {{ komissiya }}% xizmat haqi ushlab qolinadi{% endif %}.</p>
+
+<h2>5. Shaxsiy ma’lumotlar</h2>
+<p>Shaxsiy ma’lumotlar <a href="{{ base }}/maxfiylik">maxfiylik siyosati</a>ga muvofiq qayta ishlanadi.</p>
+
+<h2>6. Sotuvchi</h2>
+<p><b>{{ seller }}</b>{% if stir %}<br>STIR: {{ stir }}{% endif %}{% if phone %}<br>Call-center: {{ phone }}{% endif %}</p>
+{% endautoescape %}

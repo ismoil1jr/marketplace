@@ -171,10 +171,15 @@
 			<div class="gl-captcha__box" data-captcha-box></div>
 		</div>
 		<p class="gl-err" data-err role="alert" aria-live="assertive"></p>
+		{% if login %}
+		<label class="gl-check">
+			<input type="checkbox" data-oferta>
+			<span><a href="{{ base }}/oferta" target="_blank" rel="noopener">Ommaviy oferta</a> shartlariga va <a href="{{ base }}/maxfiylik" target="_blank" rel="noopener">shaxsiy ma’lumotlar</a>ni qayta ishlashga roziman</span>
+		</label>
+		{% endif %}
 		<button class="gl-btn" type="button" data-send disabled>{{ "Kirish" if login else "Kod yuborish" }}<svg class="gl-btn__arrow" aria-hidden="true"><use href="#i-arrow"/></svg></button>
 		{% if login %}
 		<p class="gl-secure"><svg aria-hidden="true"><use href="#i-lock"/></svg>Himoyalangan ulanish · parol kerak emas</p>
-		<p class="gl-fine gl-fine--rule">Kirish orqali siz <a href="{{ base }}/maxfiylik">shaxsiy ma’lumotlarni qayta ishlash siyosati</a>ga rozilik bildirasiz</p>
 		{% endif %}
 	</div>
 	<div class="gl-step" data-step="code" hidden>
@@ -262,6 +267,11 @@
 		<a class="pf-nav__a" href="{{ base }}/maxfiylik">
 			<span class="pf-ico"><svg><use href="#i-shield"/></svg></span>
 			<span class="pf-nav__label">Maxfiylik siyosati</span>
+			<svg class="pf-chev" aria-hidden="true"><use href="#i-chev"/></svg>
+		</a>
+		<a class="pf-nav__a" href="{{ base }}/oferta">
+			<span class="pf-ico"><svg><use href="#i-shield"/></svg></span>
+			<span class="pf-nav__label">Ommaviy oferta</span>
 			<svg class="pf-chev" aria-hidden="true"><use href="#i-chev"/></svg>
 		</a>
 	</nav>

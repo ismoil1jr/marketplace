@@ -44,6 +44,9 @@
   "cb_contact",
   "legal_name",
   "stir",
+  "sb_oferta",
+  "oferta_matni",
+  "qaytarish_komissiya",
   "sb_payments",
   "enable_payme",
   "enable_click",
@@ -325,6 +328,27 @@
    "fieldname": "stir",
    "fieldtype": "Data",
    "label": "STIR",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "sb_oferta",
+   "fieldtype": "Section Break",
+   "label": "Ommaviy oferta",
+   "collapsible": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "oferta_matni",
+   "fieldtype": "Text Editor",
+   "label": "Oferta matni",
+   "description": "Bo‘sh bo‘lsa — standart shablon (do‘kon nomi, STIR, call-center raqami bilan). Matnni rahbar yoki yurist tasdiqlashi kerak.",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "qaytarish_komissiya",
+   "fieldtype": "Percent",
+   "label": "Pulni qaytarish komissiyasi, %",
+   "default": "0",
    "permlevel": 1
   },
   {

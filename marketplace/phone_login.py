@@ -216,7 +216,13 @@ def verify(phone, code, rid, purpose=LOGIN, customer=None):
 # ---------------- Kirish va profil ----------------
 
 
-def login(phone, code, rid, shop=None):
+def check_oferta(purpose, oferta):
+	"""Kirish uchun ommaviy ofertaga rozilik majburiy (raqamni almashtirishda — yo'q, mijoz allaqachon rozi bo'lgan)."""
+	if purpose == "login" and not cint(oferta):
+		frappe.throw(_("Ommaviy oferta shartlariga rozilik bildiring"))
+
+
+def login(phone, code, rid, shop=None, oferta=False):
 	"""Kod to'g'ri — sessiya ochiladi. Raqam avval ro'yxatdan o'tgan bo'lsa o'sha akkaunt (ismi va buyurtmalari bilan)."""
 	phone = otp.normalize_phone(phone)
 	verify(phone, code, rid, LOGIN)
@@ -225,7 +231,7 @@ def login(phone, code, rid, shop=None):
 		# Do'kon «Doimiy mijoz» anketasida ismini yozgan bo'lsa — o'sha ism, bo'lmasa keyin o'zi yozadi
 		customer = customers.get_or_create_customer(phone, "", "", shop=shop)
 	customers.start_session(customer, phone)
-	_remember(shop, customer, phone)
+	_remember(shop, customer, phone, oferta=oferta)
 	return me(customer)
 
 
@@ -321,7 +327,7 @@ def change_phone(customer, new_phone, code, rid):
 	return profile(customer)
 
 
-def _remember(shop, customer, phone):
+def _remember(shop, customer, phone, oferta=False):
 	"""Do'konning mijozlar ro'yxati (Sayt Mijozi doctype'i): kim, qachon, necha marta kirgan."""
 	if not shop:
 		return
@@ -338,6 +344,8 @@ def _remember(shop, customer, phone):
 				"login_count": cint(doc.login_count) + 1,
 			}
 		)
+		if oferta:
+			doc.oferta_rozilik = now_datetime()  # oxirgi rozilik vaqti
 		tg_login._save_listed(doc)
 	except Exception:
 		frappe.log_error(f"Mijoz do'kon ro'yxatiga yozilmadi: {phone}", "Marketplace SMS")
