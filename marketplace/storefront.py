@@ -605,7 +605,7 @@ def _catalog_facets(items, color_order, hexes, size_rank):
 	sizes = {s for p in items for s in p.get("sizes") or []}
 	rank = {c: i for i, c in enumerate(color_order)}
 	both = lambda flags: len(set(flags)) > 1  # noqa: E731
-	return {
+	facets = {
 		"price_min": min(prices) if prices else 0,
 		"price_max": max(prices) if prices else 0,
 		"colors": [
@@ -616,6 +616,11 @@ def _catalog_facets(items, color_order, hexes, size_rank):
 		"sale": both(bool(p.get("discount")) for p in items),
 		"stock": both(bool(p.get("in_stock")) for p in items),
 	}
+	# Telefondagi «Filtr» tugmasi: filtrlaydigan narsa bo'lmasa chiqmaydi
+	facets["shown"] = bool(
+		facets["price_min"] < facets["price_max"] or facets["colors"] or facets["sizes"] or facets["sale"] or facets["stock"]
+	)
+	return facets
 
 
 def _wholesale(item, retail):

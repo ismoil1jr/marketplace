@@ -1,23 +1,25 @@
-{% from "marketplace/templates/storefront/macros.html" import product_card, shop_avatar, carousel, shop_top %}
+{% from "marketplace/templates/storefront/macros.html" import product_card, shop_avatar, carousel, shop_top, filter_panel, filter_button, filter_sheet_head, filter_sheet_foot %}
 {% autoescape true %}
 {# Qidiruv maslahati — do'konning o'z kategoriyalaridan (kitob do'konida "ko'ylak" chiqmasin) #}
 {% set search_hint = ("Qidirish: " ~ (catalog.groups[:2] | join(", ")) | lower ~ "…") if catalog.groups else "Mahsulot qidirish…" %}
 {{ shop_top(shop, base, customer, search_hint) }}
 
 <div class="sf-layout" data-cart-empty>
-	<aside class="sf-filters" aria-label="Filtrlar">
-		<p class="sf-filters__title">Kategoriyalar</p>
-		<nav class="sf-catlist">
-			<button type="button" class="is-active" data-group="">Hammasi</button>
-			<button type="button" data-group="__fav" data-fav-filter hidden>♥ Sevimlilar</button>
-			{% for g in catalog.groups %}<button type="button" data-group="{{ g }}">{{ g }}</button>{% endfor %}
-		</nav>
-		<p class="sf-filters__title">Narx, so‘m</p>
-		<div class="sf-range">
-			<input type="number" inputmode="numeric" placeholder="dan" data-min aria-label="Narx dan">
-			<input type="number" inputmode="numeric" placeholder="gacha" data-max aria-label="Narx gacha">
+	{# Kompyuterda chap ustun, telefonda «Filtr» tugmasi bilan pastdan ochiladigan oyna #}
+	<aside class="sf-filters" id="sf-filters" data-filter-sheet aria-label="Filtrlar">
+		{{ filter_sheet_head() }}
+		<div class="sf-fsheet__body">
+			<div class="sf-filters__cats">
+				<p class="sf-filters__title">Kategoriyalar</p>
+				<nav class="sf-catlist">
+					<button type="button" class="is-active" data-group="">Hammasi</button>
+					<button type="button" data-group="__fav" data-fav-filter hidden>♥ Sevimlilar</button>
+					{% for g in catalog.groups %}<button type="button" data-group="{{ g }}">{{ g }}</button>{% endfor %}
+				</nav>
+			</div>
+			{{ filter_panel(catalog.facets) }}
 		</div>
-		<button type="button" class="sf-reset" data-reset-filters hidden>Filterni tozalash</button>
+		{{ filter_sheet_foot(catalog["items"] | length) }}
 	</aside>
 
 	<main class="sf-main">
@@ -43,13 +45,14 @@
 		<div class="sf-main__body">
 		<div class="sf-toolbar">
 			<span data-result-count>{{ catalog["items"] | length }} ta mahsulot</span>
-			<label class="sf-sort">Saralash
-				<select data-sort>
+			<label class="sf-sort"><span class="sf-sort__label">Saralash</span>
+				<select data-sort aria-label="Saralash">
 					<option value="new">Yangilari</option>
 					<option value="cheap">Arzonroq</option>
 					<option value="expensive">Qimmatroq</option>
 				</select>
 			</label>
+			{% if catalog.facets and catalog.facets.shown %}{{ filter_button() }}{% endif %}
 		</div>
 
 		{% if catalog["items"] %}

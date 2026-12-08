@@ -291,12 +291,110 @@
 		});
 	}
 
+	// ---------- Katalog filtri: ikki tutqichli narx slayderi ----------
+	// «dan/gacha» do'konning eng arzon/eng qimmat narxi bilan to'lgan; slayder darhol filtrlaydi, maydon esa
+	// Enter yoki maydondan chiqqanda (yozib turganda natijalar sakramasin). Chegaradan tashqari son — chegaraga qisiladi
+	function initPriceRange(onChange) {
+		const box = $("[data-price-range]");
+		if (!box) return null;
+		const lo = +box.dataset.lo, hi = +box.dataset.hi;
+		const fMin = $("[data-min]", box), fMax = $("[data-max]", box);
+		const rMin = $("[data-range-min]", box), rMax = $("[data-range-max]", box), fill = $("[data-range-fill]", box);
+		const STEPS = +rMax.max;
+		const unit = 10 ** Math.max(0, Math.floor(Math.log10(hi - lo)) - 2); // oraliq narxlar yaxlit: 1 000, 10 000…
+		const toPrice = (pos) => (pos <= 0 ? lo : pos >= STEPS ? hi : Math.min(hi, Math.max(lo, Math.round((lo + ((hi - lo) * pos) / STEPS) / unit) * unit)));
+		const toPos = (v) => Math.round(((v - lo) / (hi - lo)) * STEPS);
+		const group = (v) => String(v).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+		const read = (el, fallback) => {
+			const d = el.value.replace(/\D/g, "");
+			return d ? Math.min(hi, Math.max(lo, +d)) : fallback;
+		};
+		function paint() {
+			fill.style.left = `${(rMin.value / STEPS) * 100}%`;
+			fill.style.right = `${100 - (rMax.value / STEPS) * 100}%`;
+			rMin.style.zIndex = +rMin.value >= STEPS - 5 ? 3 : ""; // ikkalasi o'ng chetda — chap tutqich ustida, ushlasa bo'lsin
+		}
+		function fromSlider(e) {
+			if (+rMin.value > +rMax.value) (e.target === rMin ? rMin : rMax).value = e.target === rMin ? rMax.value : rMin.value;
+			const a = toPrice(+rMin.value), b = toPrice(+rMax.value);
+			fMin.value = group(a);
+			fMax.value = group(b);
+			paint();
+			onChange(a, b, lo, hi);
+		}
+		function fromFields() {
+			let a = read(fMin, lo), b = read(fMax, hi);
+			if (a > b) [a, b] = [b, a];
+			fMin.value = group(a);
+			fMax.value = group(b);
+			rMin.value = toPos(a);
+			rMax.value = toPos(b);
+			paint();
+			onChange(a, b, lo, hi);
+		}
+		rMin.addEventListener("input", fromSlider);
+		rMax.addEventListener("input", fromSlider);
+		[fMin, fMax].forEach((el) => {
+			el.addEventListener("change", fromFields);
+			el.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); fromFields(); } });
+		});
+		paint();
+		return {
+			reset() {
+				fMin.value = group(lo);
+				fMax.value = group(hi);
+				rMin.value = 0;
+				rMax.value = STEPS;
+				paint();
+			},
+		};
+	}
+
+	// ---------- Katalog filtri: telefonda pastdan ochiladigan oyna (vitrina < 1100px, story — hamma o'lchamda) ----------
+	function initFilterSheet() {
+		const sheet = $("[data-filter-sheet]");
+		if (!sheet) return;
+		const desk = matchMedia("(min-width: 1100px)");
+		let opener = null, backdrop = null;
+		function open(btn) {
+			opener = btn;
+			sheet.classList.add("is-open");
+			sheet.setAttribute("role", "dialog");
+			sheet.setAttribute("aria-modal", "true");
+			backdrop = document.createElement("div");
+			backdrop.className = "sf-fsheet-backdrop";
+			backdrop.addEventListener("click", close);
+			sheet.before(backdrop);
+			document.documentElement.classList.add("sf-locked");
+			$("[data-filter-close]", sheet)?.focus({ preventScroll: true });
+		}
+		function close() {
+			if (!sheet.classList.contains("is-open")) return;
+			// Narx maydoniga yozilgan, hali qo'llanmagan son — yopishda qo'llanadi (change)
+			if (sheet.contains(document.activeElement)) document.activeElement.blur();
+			sheet.classList.remove("is-open");
+			sheet.removeAttribute("role");
+			sheet.removeAttribute("aria-modal");
+			backdrop?.remove();
+			backdrop = null;
+			document.documentElement.classList.remove("sf-locked");
+			if (opener && opener.offsetParent !== null) opener.focus({ preventScroll: true });
+		}
+		$$("[data-filter-open]").forEach((b) => b.addEventListener("click", () => open(b)));
+		$$("[data-filter-close], [data-filter-apply]", sheet).forEach((b) => b.addEventListener("click", close));
+		document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+		// Vitrina: kompyuter kengligida filtr — chap ustun, oyna holati va sahifa qulfi qolmasin
+		desk.addEventListener("change", () => { if (desk.matches && sheet.classList.contains("sf-filters")) close(); });
+	}
+
 	// ---------- Katalog: kategoriya, qidiruv, narx, saralash ----------
 	function initCatalog() {
 		const grid = $("[data-grid]");
 		if (!grid) return;
 		const cards = $$(".sf-card", grid);
-		const state = { group: "", q: "", min: 0, max: Infinity, sort: "new", instock: false };
+		const state = { group: "", q: "", min: 0, max: Infinity, sort: "new", instock: false, sale: false, colors: new Set(), sizes: new Set() };
+		// Rang/o'lcham: filtr ichida «yoki», filtrlar orasida «va» (kartada data-colors="Oq|Ko‘k")
+		const hasAny = (list, chosen) => !chosen.size || (list || "").split("|").some((v) => chosen.has(v));
 
 		function matchesGroup(card) {
 			switch (state.group) {
@@ -317,7 +415,9 @@
 					matchesGroup(card) &&
 					(!state.q || card.dataset.name.includes(state.q)) &&
 					price >= state.min && price <= state.max &&
-					(!state.instock || card.dataset.instock === "1");
+					(!state.instock || card.dataset.instock === "1") &&
+					(!state.sale || !!card.dataset.sale) &&
+					hasAny(card.dataset.colors, state.colors) && hasAny(card.dataset.sizes, state.sizes);
 				card.hidden = !ok;
 				if (ok) shown++;
 			}
@@ -330,12 +430,13 @@
 			const counter = $("[data-result-count]");
 			if (counter) counter.textContent = `${shown} ta mahsulot`;
 			$("[data-no-results]").hidden = shown > 0;
-			const filters = (state.min > 0 || state.max !== Infinity ? 1 : 0) + (state.instock ? 1 : 0);
+			const filters = (state.min > 0 || state.max !== Infinity ? 1 : 0) + (state.instock ? 1 : 0) + (state.sale ? 1 : 0) +
+				(state.colors.size ? 1 : 0) + (state.sizes.size ? 1 : 0);
 			const active = state.group || state.q || filters;
 			$$("[data-reset-filters]").forEach((b) => (b.hidden = !active));
-			// Katalog: "Filtr" tugmasidagi raqam — nechta filtr yoqilgan
-			const badge = $("[data-filter-count]");
-			if (badge) { badge.hidden = !filters; badge.textContent = filters; }
+			// "Filtr" tugmasidagi raqam — nechta filtr yoqilgan; oynadagi tugma — nechta tovar chiqadi
+			$$("[data-filter-count]").forEach((badge) => { badge.hidden = !filters; badge.textContent = filters; });
+			$$("[data-filter-apply]").forEach((b) => (b.textContent = `${shown} ta mahsulotni ko‘rsatish`));
 		}
 
 		onFavChange.push(() => {
@@ -462,16 +563,36 @@
 			input.focus({ preventScroll: true });
 		});
 
-		const min = $("[data-min]"), max = $("[data-max]");
-		const onRange = () => {
-			state.min = +min.value || 0;
-			state.max = +max.value || Infinity;
+		const price = initPriceRange((a, b, lo, hi) => {
+			state.min = a > lo ? a : 0;
+			state.max = b < hi ? b : Infinity;
 			apply();
-		};
-		min?.addEventListener("input", onRange);
-		max?.addEventListener("input", onRange);
-		const instock = $("[data-instock]");
+		});
+		const instock = $("input[data-instock]");
 		instock?.addEventListener("change", () => { state.instock = instock.checked; apply(); });
+		const saleOnly = $("input[data-sale-only]");
+		saleOnly?.addEventListener("change", () => { state.sale = saleOnly.checked; apply(); });
+		$$("input[data-facet]").forEach((cb) =>
+			cb.addEventListener("change", () => {
+				state[cb.dataset.facet][cb.checked ? "add" : "delete"](cb.value);
+				apply();
+			})
+		);
+		$$("button[data-facet]").forEach((b) =>
+			b.addEventListener("click", () => {
+				const on = b.getAttribute("aria-pressed") !== "true";
+				b.setAttribute("aria-pressed", String(on));
+				state[b.dataset.facet][on ? "add" : "delete"](b.dataset.value);
+				apply();
+			})
+		);
+		$("[data-more-colors]")?.addEventListener("click", (e) => {
+			const more = $$("[data-more]");
+			more.forEach((el) => (el.hidden = false));
+			$("input", more[0])?.focus();
+			e.currentTarget.remove();
+		});
+		initFilterSheet();
 		const filterBtn = $("[data-filter-toggle]"), filterPanel = $("[data-filter-panel]");
 		filterBtn?.addEventListener("click", () => {
 			filterPanel.hidden = !filterPanel.hidden;
@@ -480,10 +601,14 @@
 		// Narx, kategoriya ("Hammasi"), qidiruv va sevimlilar filtri — hammasi boshlang'ich holatga
 		$$("[data-reset-filters]").forEach((b) =>
 			b.addEventListener("click", () => {
-				Object.assign(state, { q: "", min: 0, max: Infinity, instock: false });
+				Object.assign(state, { q: "", min: 0, max: Infinity, instock: false, sale: false });
+				state.colors.clear();
+				state.sizes.clear();
 				if (instock) instock.checked = false;
-				if (min) min.value = "";
-				if (max) max.value = "";
+				if (saleOnly) saleOnly.checked = false;
+				$$("input[data-facet]").forEach((cb) => (cb.checked = false));
+				$$("button[data-facet]").forEach((b) => b.setAttribute("aria-pressed", "false"));
+				price?.reset();
 				$$("[data-search]").forEach((input) => (input.value = ""));
 				clearTimeout(t);
 				setGroup("");

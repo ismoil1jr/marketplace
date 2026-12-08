@@ -1,10 +1,11 @@
-{% from "marketplace/templates/storefront/macros.html" import story_card, shop_avatar %}
+{% from "marketplace/templates/storefront/macros.html" import story_card, shop_avatar, filter_panel, filter_button, filter_sheet_head, filter_sheet_foot %}
 {% autoescape true %}
 <div class="st">
 	<header class="st-cover">
 		{% if shop.cover_image %}<img src="{{ shop.cover_image }}" alt="" decoding="async">{% endif %}
 		<div class="st-cover__bar">
 			<button class="st-glass" type="button" data-toggle-search aria-label="Qidirish"><svg><use href="#i-search"/></svg></button>
+			{% if catalog.facets and catalog.facets.shown %}{{ filter_button("st-glass sf-filterbtn--glass") }}{% endif %}
 			<a class="st-glass" href="{{ base }}/savat" aria-label="Savat">
 				<svg><use href="#i-bag"/></svg><span class="sf-count" data-cart-count hidden>0</span>
 			</a>
@@ -59,6 +60,13 @@
 		</div>
 		<p class="sf-empty" data-no-results hidden>Hech narsa topilmadi.</p>
 		<span data-result-count hidden></span>
+		{% if catalog.facets and catalog.facets.shown %}
+		<div class="sf-fsheet" id="sf-filters" data-filter-sheet aria-label="Filtrlar">
+			{{ filter_sheet_head() }}
+			<div class="sf-fsheet__body">{{ filter_panel(catalog.facets) }}</div>
+			{{ filter_sheet_foot(catalog["items"] | length) }}
+		</div>
+		{% endif %}
 		{% else %}
 		<p class="sf-empty">Hozircha tovarlar yo‘q. Tez orada qo‘shiladi.</p>
 		{% endif %}

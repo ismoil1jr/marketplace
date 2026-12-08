@@ -9,6 +9,7 @@ Skriptlar o'z test mijozini yaratadi va oxirida tozalaydi. Demo ma'lumot: `cart_
 | Skript | Nimani tekshiradi |
 |---|---|
 | `cart_must.py` | majburiy tovar qo'shilsa «To'lovga o'tish» sahifasiz yoqiladi, olib tashlansa (5 soniyalik «Qaytarish» oynasida ham) darhol yopiladi, qaytarilsa ochiladi; server buyurtmani rad etadi |
+| `catalog_filter.py` | narx slayderi (maydon↔slayder, chegaraga qisish, raqam kesilmaydi), rang+o'lcham kesishmasi, chegirma, sotuvda bor, tozalash; telefonda pastdan oyna (qulf, Esc, «N ta mahsulotni ko'rsatish», badge, kompyuterga o'tsa qulf qolmaydi); vitrina, katalog, story |
 | `catalog_category.py` | kategoriya tanlanganda to'r buzilmaydi (1440/1280/390), yangilanganda bir xil, `?q=` eskirib qolmaydi |
 | `review_thanks.py` | sharhdan keyin «Rahmat» kartasi ko'rinadi (oxirgi karta, 390px ham) va fokus oladi |
 | `side_cart.py` | yon savatda «Savat bo'sh» + soni birga chiqmaydi (variant boshqa oynada qo'shilsa, `?cart=` havola) |

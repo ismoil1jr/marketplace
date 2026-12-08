@@ -61,6 +61,11 @@ class TestCatalogFacets(IntegrationTestCase):
 		f = storefront._catalog_facets([_i(100), _i(100)], [], {}, {})
 		self.assertEqual(f["price_min"], f["price_max"])
 
+	def test_facets_shown_only_when_something_to_filter(self):
+		self.assertFalse(storefront._catalog_facets([_i(100), _i(100)], [], {}, {})["shown"])
+		self.assertTrue(storefront._catalog_facets([_i(100), _i(200)], [], {}, {})["shown"])
+		self.assertTrue(storefront._catalog_facets([_i(100), _i(100, in_stock=False)], [], {}, {})["shown"])
+
 	def test_facets_all_zero_prices(self):
 		f = storefront._catalog_facets([_i(0), _i(0)], [], {}, {})
 		self.assertEqual((f["price_min"], f["price_max"]), (0, 0))

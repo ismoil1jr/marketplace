@@ -1,6 +1,7 @@
 {% macro product_card(p, base, loop_index) %}{% autoescape true %}
 <article class="sf-card{% if p.coming_soon %} is-soon{% endif %}" data-code="{{ p.code }}" data-group="{{ p.group }}" data-groups="{{ p.groups or p.group }}" data-price="{{ p.price }}"
-	data-name="{{ p.name | lower }}" data-created="{{ p.created }}" data-instock="{{ 1 if p.in_stock else 0 }}">
+	data-name="{{ p.name | lower }}" data-created="{{ p.created }}" data-instock="{{ 1 if p.in_stock else 0 }}"
+	data-sale="{{ 1 if p.discount else '' }}" data-colors="{{ (p.colors or []) | join('|') }}" data-sizes="{{ (p.sizes or []) | join('|') }}">
 	<a class="sf-card__media" href="{{ base }}/p/{{ p.code }}" aria-label="{{ p.name }}">
 		{% if p.thumb %}
 		<img src="{{ p.thumb }}" alt="{{ p.name }}" width="480" height="600"
@@ -158,7 +159,8 @@
 {% macro story_card(p, base, loop_index) %}{% autoescape true %}
 <article class="sf-card st-card{% if p.coming_soon %} is-soon{% endif %}" data-code="{{ p.code }}" data-group="{{ p.group }}" data-groups="{{ p.groups or p.group }}" data-price="{{ p.price }}"
 	data-name="{{ p.name | lower }}" data-created="{{ p.created }}"
-	data-new="{{ 1 if p.is_new else '' }}" data-sale="{{ 1 if p.discount else '' }}">
+	data-new="{{ 1 if p.is_new else '' }}" data-sale="{{ 1 if p.discount else '' }}" data-instock="{{ 1 if p.in_stock else 0 }}"
+	data-colors="{{ (p.colors or []) | join('|') }}" data-sizes="{{ (p.sizes or []) | join('|') }}">
 	<div class="st-card__media">
 		<div class="st-slides" data-slides>
 			{% for img in (p.images or [p.thumb]) %}
@@ -481,3 +483,56 @@
 	<span class="cn-card__go">Coin va tarix<svg aria-hidden="true"><use href="#i-arrow"/></svg></span>
 </a>{% endautoescape %}
 {% endmacro %}
+
+
+{# Katalog filtri (Uzum uslubida): narx slayderi + do'konda 2+ xil holati bor filtrlar (storefront._catalog_facets).
+   Vitrina — chap ustun / telefonda pastdan oyna, Katalog — «Filtr» paneli, Story — oyna #}
+{% macro filter_panel(f) %}{% autoescape true %}{% set f = f or {} %}
+{% if f.price_max and f.price_min < f.price_max %}
+<div class="sf-fp__group" data-price-range data-lo="{{ f.price_min | int }}" data-hi="{{ f.price_max | int }}">
+	<p class="sf-fp__title">Narx, so‘m</p>
+	<div class="sf-range">
+		<label><span>dan</span><input type="text" inputmode="numeric" autocomplete="off" data-min value="{{ '{:,.0f}'.format(f.price_min).replace(',', ' ') }}" aria-label="Narx dan"></label>
+		<label><span>gacha</span><input type="text" inputmode="numeric" autocomplete="off" data-max value="{{ '{:,.0f}'.format(f.price_max).replace(',', ' ') }}" aria-label="Narx gacha"></label>
+	</div>
+	<div class="sf-slider">
+		<i class="sf-slider__fill" data-range-fill></i>
+		<input type="range" min="0" max="1000" step="1" value="0" data-range-min aria-label="Eng kam narx">
+		<input type="range" min="0" max="1000" step="1" value="1000" data-range-max aria-label="Eng ko‘p narx">
+	</div>
+</div>
+{% endif %}
+{% if f.colors %}
+<fieldset class="sf-fp__group">
+	<legend class="sf-fp__title">Rang</legend>
+	{% for c in f.colors %}<label class="sf-fp__check" {% if loop.index > 6 %}data-more hidden{% endif %}><input type="checkbox" data-facet="colors" value="{{ c.value }}"><i class="sf-fp__dot" style="--dot: {{ c.hex }}"></i>{{ c.value }}</label>{% endfor %}
+	{% if f.colors | length > 6 %}<button type="button" class="sf-fp__more" data-more-colors aria-expanded="false">Yana {{ f.colors | length - 6 }} ta</button>{% endif %}
+</fieldset>
+{% endif %}
+{% if f.sizes %}
+<fieldset class="sf-fp__group">
+	<legend class="sf-fp__title">O‘lcham</legend>
+	<div class="sf-fp__sizes">{% for s in f.sizes %}<button type="button" data-facet="sizes" data-value="{{ s }}" aria-pressed="false">{{ s }}</button>{% endfor %}</div>
+</fieldset>
+{% endif %}
+{% if f.sale or f.stock %}
+<div class="sf-fp__group">
+	{% if f.sale %}<label class="sf-fp__check"><input type="checkbox" data-sale-only>Chegirmadagilar</label>{% endif %}
+	{% if f.stock %}<label class="sf-fp__check"><input type="checkbox" data-instock>Faqat sotuvda borlari</label>{% endif %}
+</div>
+{% endif %}
+{% endautoescape %}{% endmacro %}
+
+
+{# Telefondagi «Filtr» tugmasi (vitrina asboblar qatori, story qopqog'i) #}
+{% macro filter_button(cls="sf-filterbtn") %}{% autoescape true %}
+<button type="button" class="{{ cls }}" data-filter-open aria-haspopup="dialog" aria-label="Filtr">
+	<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+	<span class="sf-filterbtn__label">Filtr</span><b class="sf-filterbtn__n" data-filter-count hidden></b>
+</button>
+{% endautoescape %}{% endmacro %}
+
+
+{# Pastdan ochiladigan oynaning sarlavhasi va «N ta mahsulotni ko'rsatish» tugmasi #}
+{% macro filter_sheet_head() %}<div class="sf-fsheet__head"><b>Filtr</b><span class="sf-fsheet__tools"><button type="button" class="sf-fsheet__reset" data-reset-filters hidden>Filtrni tozalash</button><button type="button" class="sf-fsheet__x" data-filter-close aria-label="Yopish">✕</button></span></div>{% endmacro %}
+{% macro filter_sheet_foot(n) %}<div class="sf-fsheet__foot"><button type="button" class="sf-reset" data-reset-filters hidden>Filtrni tozalash</button><button type="button" class="sf-btn sf-btn--brand sf-btn--block" data-filter-apply>{{ n }} ta mahsulotni ko‘rsatish</button></div>{% endmacro %}

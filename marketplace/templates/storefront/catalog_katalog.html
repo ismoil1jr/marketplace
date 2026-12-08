@@ -1,4 +1,4 @@
-{% from "marketplace/templates/storefront/macros.html" import shop_avatar, carousel %}
+{% from "marketplace/templates/storefront/macros.html" import shop_avatar, carousel, filter_panel %}
 {% autoescape true %}
 <div class="kt">
 	<header class="kt-head">
@@ -44,13 +44,7 @@
 					<option value="expensive">Qimmatroq</option>
 				</select>
 			</label>
-			<div class="kt-filters__f"><span>Narx, so‘m</span>
-				<div class="sf-range">
-					<input type="number" inputmode="numeric" placeholder="dan" data-min aria-label="Narx dan">
-					<input type="number" inputmode="numeric" placeholder="gacha" data-max aria-label="Narx gacha">
-				</div>
-			</div>
-			<label class="kt-filters__check"><input type="checkbox" data-instock> Faqat sotuvda borlari</label>
+			{{ filter_panel(catalog.facets) }}
 			<button type="button" class="sf-reset" data-reset-filters hidden>Filtrni tozalash</button>
 		</section>
 
@@ -66,7 +60,8 @@
 		<div class="kt-list" data-grid>
 			{% for p in catalog["items"] %}
 			<article class="sf-card kt-row{% if p.coming_soon %} is-soon{% endif %}" data-code="{{ p.code }}" data-group="{{ p.group }}" data-groups="{{ p.groups or p.group }}" data-price="{{ p.price }}"
-				data-name="{{ (p.name ~ ' ' ~ (p.spec or '') ~ ' ' ~ p.code) | lower }}" data-created="{{ p.created }}" data-instock="{{ 1 if p.in_stock else 0 }}">
+				data-name="{{ (p.name ~ ' ' ~ (p.spec or '') ~ ' ' ~ p.code) | lower }}" data-created="{{ p.created }}" data-instock="{{ 1 if p.in_stock else 0 }}"
+				data-sale="{{ 1 if p.discount else '' }}" data-colors="{{ (p.colors or []) | join('|') }}" data-sizes="{{ (p.sizes or []) | join('|') }}">
 				<a class="kt-row__img" href="{{ base }}/p/{{ p.code }}" aria-label="{{ p.name }}">
 					{% if p.thumb %}<img src="{{ p.thumb }}" alt="" width="160" height="160" loading="{{ 'eager' if loop.index <= 6 else 'lazy' }}" decoding="async">{% else %}<svg><use href="#i-image"/></svg>{% endif %}
 				</a>
