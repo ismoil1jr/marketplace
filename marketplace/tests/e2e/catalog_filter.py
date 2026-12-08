@@ -115,6 +115,38 @@ with sync_playwright() as p:
         pg.set_viewport_size({"width": 1440, "height": 900}); pg.wait_for_timeout(400)
         assert not pg.evaluate(LOCKED) and pg.locator(".sf-filters [data-price-range]").is_visible()
         ctx.close()
+    # iPhone: 16px dan kichik maydonga bosilsa Safari sahifani kattalashtiradi (narx maydonlari, telefondagi saralash)
+    ctx, pg = page(390, 844, f"/s/{VITRINA}")
+    small = pg.evaluate("[...document.querySelectorAll('[data-min],[data-max],.sf-toolbar select')].map(e=>parseFloat(getComputedStyle(e).fontSize)).filter(f=>f<16)")
+    assert not small, f"16px dan kichik maydon: {small}"
+    ctx.close()
+    # Orqaga qaytilganda: brauzer tiklagan belgilash/slayder holati bilan tovarlar mos (katak belgili, ro'yxat to'liq — bo'lmasin)
+    ctx, pg = page(1440, 900, f"/s/{VITRINA}")
+    total = pg.evaluate(TOTAL)
+    pg.locator(".sf-filters input[data-facet=colors]").nth(1).check()
+    pg.locator(".sf-filters [data-range-max]").fill("500"); pg.wait_for_timeout(200)
+    pg.locator("[data-grid] .sf-card:not([hidden]) a").first.click(); pg.wait_for_load_state(); pg.wait_for_timeout(500)
+    pg.go_back(); pg.wait_for_timeout(900)
+    color = pg.locator(".sf-filters input[data-facet=colors]").nth(1)
+    cards, ticked = shown(pg), color.is_checked()
+    moved = pg.evaluate("+document.querySelector('[data-range-max]').value") != 1000
+    if ticked or moved:
+        mx = pg.evaluate(DIGITS, ".sf-filters [data-max]")
+        assert len(cards) < total and all(c["p"] <= mx for c in cards), (ticked, moved, len(cards), total)
+        if ticked:
+            assert all(color.get_attribute("value") in c["c"] for c in cards)
+        assert pg.locator(".sf-filters [data-reset-filters]:visible").count() == 1
+    else:
+        assert len(cards) == total
+    ctx.close()
+    # Eski Safari (iOS 13): MediaQueryList.addEventListener yo'q — sahifa xatosiz, savatga qo'shish ishlaydi
+    ctx = br.new_context(viewport={"width": 390, "height": 844})
+    ctx.add_init_script("Object.defineProperty(MediaQueryList.prototype, 'addEventListener', {value: undefined})")
+    pg = ctx.new_page(); old_errs = []; pg.on("pageerror", lambda e: old_errs.append(str(e)))
+    pg.goto(f"{h.BASE}/s/{VITRINA}"); pg.wait_for_timeout(700)
+    pg.locator("[data-filter-open]:visible").click(); pg.wait_for_timeout(300)
+    assert pg.locator("[data-filter-sheet]").is_visible() and not old_errs, old_errs
+    ctx.close()
     # Katalog: mavjud «Filtr» paneli ichida
     for w in (1440, 390):
         ctx, pg = page(w, 900, f"/s/{KATALOG}")

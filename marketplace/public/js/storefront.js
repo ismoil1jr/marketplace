@@ -340,6 +340,13 @@
 		});
 		paint();
 		return {
+			// Orqaga qaytilganda brauzer slayder holatini tiklaydi (matn maydonlari autocomplete=off) — filtr ham shunga mos
+			moved: () => +rMin.value !== 0 || +rMax.value !== STEPS,
+			restore() {
+				if (+rMin.value === 0 && +rMax.value === STEPS) return false;
+				fromSlider({ target: rMax });
+				return true;
+			},
 			reset() {
 				fMin.value = group(lo);
 				fMax.value = group(hi);
@@ -384,7 +391,9 @@
 		$$("[data-filter-close], [data-filter-apply]", sheet).forEach((b) => b.addEventListener("click", close));
 		document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
 		// Vitrina: kompyuter kengligida filtr — chap ustun, oyna holati va sahifa qulfi qolmasin
-		desk.addEventListener("change", () => { if (desk.matches && sheet.classList.contains("sf-filters")) close(); });
+		const onDesk = () => { if (desk.matches && sheet.classList.contains("sf-filters")) close(); };
+		if (desk.addEventListener) desk.addEventListener("change", onDesk);
+		else desk.addListener?.(onDesk); // Safari < 14
 	}
 
 	// ---------- Katalog: kategoriya, qidiruv, narx, saralash ----------
@@ -615,6 +624,21 @@
 			})
 		);
 		$("[data-sort]")?.addEventListener("change", (e) => { state.sort = e.target.value; apply(); });
+		// «Orqaga» bilan qaytilganda brauzer belgilangan katak, slayder va saralashni tiklaydi (Chrome — skriptdan keyin,
+		// pageshow paytida) — tovarlar ro'yxati, badge va «tozalash» ham shunga mos bo'lsin
+		function restoreFilters() {
+			const sortSel = $("[data-sort]");
+			const colors = $$("input[data-facet=colors]:checked").map((cb) => cb.value);
+			const sizes = $$("button[data-facet=sizes][aria-pressed=true]").map((b) => b.dataset.value);
+			const dirty = instock?.checked || saleOnly?.checked || colors.length || sizes.length ||
+				(sortSel && sortSel.value !== state.sort) || price?.moved();
+			if (!dirty) return;
+			Object.assign(state, { instock: !!instock?.checked, sale: !!saleOnly?.checked, colors: new Set(colors), sizes: new Set(sizes) });
+			if (sortSel) state.sort = sortSel.value;
+			if (!price?.restore()) apply(); // restore() slayderdan narxni oladi va o'zi apply() chaqiradi
+		}
+		restoreFilters();
+		window.addEventListener("pageshow", (e) => { if (!e.persisted) restoreFilters(); });
 
 		$$("[data-add]").forEach((btn) =>
 			btn.addEventListener("click", () => {
