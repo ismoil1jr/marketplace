@@ -13,7 +13,11 @@ from frappe.utils import cint
 from marketplace.sharh import _oddiy  # o'qishda unescape (Frappe matnni ekranlab saqlaydi)
 
 REFERAL_COIN = 5
-TURLAR = ("Referal", "Referal: oldin bor", "Xarid", "Qaytarildi", "Admin")
+# «Referal: kutilmoqda» — do'st havola orqali ro'yxatdan o'tdi (+0); «Referal» — u birinchi xaridini qildi (+5)
+TURLAR = ("Referal", "Referal: oldin bor", "Referal: kutilmoqda", "Xarid", "Qaytarildi", "Admin")
+REFERAL_TURLARI = ("Referal", "Referal: oldin bor", "Referal: kutilmoqda")
+# Sales Order maydonlari (orders/payments bilan bir xil qiymatlar)
+TOLANGAN, BEKOR, COIN_TOLOV, OLADI = "To'langan", "Bekor", "Coin", "Oladi"
 EXTRA_KEYS = ("dost_telefon", "dost", "coin_buyurtma", "izoh")
 KOD_ALFAVIT = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 KOD_UZUNLIK = 8
@@ -123,8 +127,11 @@ def kod_dokoni(kod):
 
 
 def referal(shop, phone, yangi, kod):
-	"""Do'st kod orqali kirdi: yangi bo'lsa egasiga +5, bazada bor bo'lsa +0 qator. Ledger qator nomi yoki None.
-	Ro'yxatdan o'tgan odam hech narsa olmaydi; o'zini taklif qilish va boshqa do'kon kodi e'tiborsiz; (ega, do'st) juftiga bitta qator."""
+	"""Do'st kod orqali kirdi (ro'yxatdan o'tdi). Coin bu yerda YOZILMAYDI (CEO, 2026-12-08: aks holda tanishlarni ro'yxatdan
+	o'tkazib, coin yig'ib, do'kondan tekinga narsa olish mumkin edi): yangi do'st — «Referal: kutilmoqda» (+0) va
+	taklif_qilgan bog'lanadi, +5 uning birinchi tasdiqlangan buyurtmasida (referal_xarid); bazada bor — «Referal: oldin bor» (+0).
+	Ledger qator nomi yoki None. Do'stning o'zi hech narsa olmaydi; o'zini taklif qilish va boshqa do'kon kodi e'tiborsiz;
+	(ega, do'st) juftiga bitta qator."""
 	if not kod or not KOD_RE.match(kod):
 		return None
 	owner = frappe.db.get_value("Sayt Mijozi", {"referal_kod": kod}, ["name", "shop", "phone"], as_dict=True)
@@ -133,17 +140,47 @@ def referal(shop, phone, yangi, kod):
 	# Egasi qatorini qulflaymiz, keyin juftlikni tekshiramiz — bir vaqtdagi ikki kirish ikki marta yozmasin
 	frappe.db.sql("select name from `tabSayt Mijozi` where name=%s for update", (owner.name,))
 	if frappe.db.exists(
-		"Coin Harakati",
-		{"sayt_mijozi": owner.name, "dost_telefon": phone, "turi": ["in", ["Referal", "Referal: oldin bor"]]},
+		"Coin Harakati", {"sayt_mijozi": owner.name, "dost_telefon": phone, "turi": ["in", list(REFERAL_TURLARI)]}
 	):
 		return None
 	friend = frappe.db.get_value("Sayt Mijozi", {"shop": shop, "phone": phone})
 	if not yangi:
 		return harakat(owner.name, 0, "Referal: oldin bor", dost_telefon=phone, dost=friend)
-	row = harakat(owner.name, REFERAL_COIN, "Referal", dost_telefon=phone, dost=friend)
+	row = harakat(owner.name, 0, "Referal: kutilmoqda", dost_telefon=phone, dost=friend)
 	if friend:
 		frappe.db.set_value("Sayt Mijozi", friend, "taklif_qilgan", owner.name, update_modified=False)
 	return row
+
+
+def referal_xarid(doc, method=None):
+	"""Sales Order on_change: taklif qilingan do'stning buyurtmasi tasdiqlandi — havola egasiga +5, do'st boshiga bir marta.
+	Tasdiq: menejer «Oladi» dedi (sotuv/api.save_result, murojaatdan buyurtma) yoki do'st Click/Payme bilan to'ladi
+	(payments.mark_paid — u ham «Oladi» qo'yadi; naqd «To'langan» ham hisoblanadi). Bekor qilingan, qoralama va coin bilan
+	olingan buyurtma hisoblanmaydi; do'st boshqa do'konda xarid qilsa ham (Sayt Mijozi do'kon bo'yicha).
+	on_change har db_set'da chaqiriladi — shartlar avval xotirada tekshiriladi, so'rov faqat tasdiqlangan buyurtmada.
+	To'lov va menejer oqimini hech qachon buzmaydi: xato — savepoint'gacha qaytariladi va log'ga yoziladi."""
+	if doc.get("docstatus") != 1 or doc.get("payment_method") == COIN_TOLOV or doc.get("payment_status") == BEKOR:
+		return
+	if doc.get("mp_aloqa_natija") != OLADI and doc.get("payment_status") != TOLANGAN:
+		return
+	if not doc.get("shop") or not doc.get("customer"):
+		return
+	dost = frappe.db.get_value(
+		"Sayt Mijozi", {"shop": doc.get("shop"), "customer": doc.get("customer")}, ["name", "phone", "taklif_qilgan"], as_dict=True
+	)
+	if not dost or not dost.taklif_qilgan:
+		return
+	frappe.db.savepoint("referal_xarid")
+	try:
+		# Egasi qatorini qulflab, keyin tekshiramiz — bir vaqtdagi ikki tasdiq (to'lov + menejer) ikki marta yozmasin
+		frappe.db.sql("select name from `tabSayt Mijozi` where name=%s for update", (dost.taklif_qilgan,))
+		if not frappe.db.exists(
+			"Coin Harakati", {"sayt_mijozi": dost.taklif_qilgan, "dost_telefon": dost.phone, "turi": "Referal"}
+		):
+			harakat(dost.taklif_qilgan, REFERAL_COIN, "Referal", dost_telefon=dost.phone, dost=dost.name, izoh=doc.get("name"))
+	except Exception:
+		frappe.db.rollback(save_point="referal_xarid")
+		frappe.log_error(title="Referal xarid")
 
 
 def havola(sayt_mijozi):
@@ -273,26 +310,31 @@ def sahifa(customer, shop):
 			}
 		)
 	tovarlar.sort(key=lambda t: t["tugagan"])  # tugaganlari oxirida (qolgani — narx bo'yicha, avvalgidek)
-	tarix, taklif, yangi, referal_coin = [], 0, 0, 0
+	# taklif — havola orqali kelgan do'stlar (bitta do'st: «kutilmoqda» + keyin «Referal» — bitta), xarid — xarid qilganlar (+5)
+	tarix, dostlar, xarid, referal_coin = [], set(), 0, 0
 	if m:
-		for r in frappe.get_all(
+		rows = frappe.get_all(
 			"Coin Harakati",
 			{"sayt_mijozi": m.name},
 			["miqdor", "turi", "dost_telefon", "izoh", "creation"],
 			order_by="creation desc, name desc",
-		):
-			if r.turi in ("Referal", "Referal: oldin bor"):
-				taklif += 1
-				yangi += r.turi == "Referal"
-				if r.turi == "Referal" and cint(r.miqdor) > 0:
-					referal_coin += cint(r.miqdor)
+		)
+		xarid_qilgan = {r.dost_telefon for r in rows if r.turi == "Referal" and r.dost_telefon}
+		for i, r in enumerate(rows):
+			if r.turi in REFERAL_TURLARI:
+				dostlar.add(r.dost_telefon or f"#{i}")
+				if r.turi == "Referal":
+					xarid += 1
+					referal_coin += max(cint(r.miqdor), 0)
 			tarix.append(
 				{
 					"miqdor": cint(r.miqdor), "turi": r.turi, "telefon": mask_phone(r.dost_telefon) if r.dost_telefon else "",
 					"sana": r.creation.strftime("%d.%m.%Y"), "izoh": r.izoh or "",
+					# Ro'yxatdan o'tgan, hali xarid qilmagan do'st — «Buyurtma kutilmoqda»
+					"kutilmoqda": r.turi == "Referal: kutilmoqda" and r.dost_telefon not in xarid_qilgan,
 				}
 			)
 	return {
 		"qoldiq": qoldiq, "havola": havola(m.name) if m else None, "tovarlar": tovarlar, "tarix": tarix,
-		"taklif_soni": taklif, "yangi_soni": yangi, "referal_coin": referal_coin,
+		"taklif_soni": len(dostlar), "xarid_soni": xarid, "referal_coin": referal_coin,
 	}

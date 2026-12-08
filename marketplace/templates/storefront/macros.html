@@ -446,13 +446,15 @@
 </article>{% endautoescape %}
 {% endmacro %}
 
-{# Coin tarixi qatori: do'st telefoni (niqoblangan) + «Yangi mijoz · +5» / «Oldin ro‘yxatdan o‘tgan · +0»; boshqa turlar: −N (qizil) #}
+{# Coin tarixi qatori: do'st telefoni (niqoblangan) + «Xarid qildi · +5» / «Buyurtma kutilmoqda · +0» (xarid qilgach — «Ro‘yxatdan o‘tdi»)
+   / «Oldin ro‘yxatdan o‘tgan · +0»; boshqa turlar: −N (qizil) #}
 {% macro coin_tarix_row(h) %}{% autoescape true %}
 {% set m = h.miqdor | int %}
 <li class="cn-row {{ 'is-plus' if m > 0 else ('is-minus' if m < 0 else 'is-zero') }}">
-	<span class="cn-row__ico" aria-hidden="true"><svg><use href="#{{ 'i-users' if h.turi in ('Referal', 'Referal: oldin bor') else ('i-gift' if h.turi == 'Xarid' else 'i-coin') }}"/></svg></span>
+	<span class="cn-row__ico" aria-hidden="true"><svg><use href="#{{ 'i-users' if h.turi in ('Referal', 'Referal: oldin bor', 'Referal: kutilmoqda') else ('i-gift' if h.turi == 'Xarid' else 'i-coin') }}"/></svg></span>
 	<span class="cn-row__text">
-		{% if h.turi == "Referal" %}<b>{{ h.telefon | e }}</b><small><span class="cn-tag cn-tag--new">Yangi mijoz</span> {{ h.sana | e }}</small>
+		{% if h.turi == "Referal" %}<b>{{ h.telefon | e }}</b><small><span class="cn-tag cn-tag--new">Xarid qildi</span> {{ h.sana | e }}</small>
+		{% elif h.turi == "Referal: kutilmoqda" %}<b>{{ h.telefon | e }}</b><small>{% if h.kutilmoqda %}<span class="cn-tag cn-tag--wait">Buyurtma kutilmoqda</span>{% else %}<span class="cn-tag cn-tag--old">Ro‘yxatdan o‘tdi</span>{% endif %} {{ h.sana | e }}</small>
 		{% elif h.turi == "Referal: oldin bor" %}<b>{{ h.telefon | e }}</b><small><span class="cn-tag cn-tag--old">Oldin ro‘yxatdan o‘tgan</span> {{ h.sana | e }}</small>
 		{% else %}<b>{% if h.turi == "Xarid" %}{{ h.izoh | e }}{% elif h.turi == "Qaytarildi" %}Coin qaytarildi{% else %}Do‘kon tomonidan o‘zgartirildi{% endif %}</b><small>{{ h.sana | e }}</small>{% endif %}
 	</span>
@@ -464,7 +466,7 @@
 {% macro coin_stats(s) %}{% autoescape true %}
 <ul class="cn-stats" aria-label="Referal statistikasi">
 	<li class="cn-stat"><svg aria-hidden="true"><use href="#i-users"/></svg><b data-stat="taklif">{{ s.taklif_soni | int }}</b><span>Taklif qilganlar</span></li>
-	<li class="cn-stat"><svg aria-hidden="true"><use href="#i-check"/></svg><b data-stat="yangi">{{ s.yangi_soni | int }}</b><span>Yangi mijozlar</span></li>
+	<li class="cn-stat"><svg aria-hidden="true"><use href="#i-check"/></svg><b data-stat="xarid">{{ s.xarid_soni | int }}</b><span>Xarid qilganlar</span></li>
 	<li class="cn-stat"><svg aria-hidden="true"><use href="#i-coin"/></svg><b data-stat="coin">{{ s.referal_coin | int }}</b><span>Topilgan coin</span></li>
 </ul>{% endautoescape %}
 {% endmacro %}
@@ -474,7 +476,7 @@
 <a class="cn-card {{ cls }}" href="{{ base }}/coin" data-coin-card>
 	<span class="cn-card__text">
 		<b class="cn-card__bal">🪙 <span data-coin-bal>{{ coin or 0 }}</span> coin</b>
-		<span class="cn-card__sub">Do‘stlarni taklif qiling — har bir yangi do‘st uchun 5 coin</span>
+		<span class="cn-card__sub">Do‘stlarni taklif qiling — xarid qilgan har bir do‘st uchun 5 coin</span>
 	</span>
 	<span class="cn-card__go">Coin va tarix<svg aria-hidden="true"><use href="#i-arrow"/></svg></span>
 </a>{% endautoescape %}

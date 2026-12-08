@@ -22,8 +22,8 @@
 				<h2 id="cn-intro-t">Coin qanday ishlaydi?</h2>
 				<ol class="cn-steps">
 					<li><span>1</span>Havolani do‘stingizga yuboring</li>
-					<li><span>2</span>Do‘stingiz shu do‘konda ro‘yxatdan o‘tadi</li>
-					<li><span>3</span><i>Siz <b>+{{ referal_coin }} coin</b> olasiz</i></li>
+					<li><span>2</span>Do‘stingiz ro‘yxatdan o‘tib, buyurtma beradi</li>
+					<li><span>3</span><i>Buyurtma tasdiqlangach siz <b>+{{ referal_coin }} coin</b> olasiz</i></li>
 				</ol>
 				<button type="button" class="cn-intro__x" data-coin-intro-close aria-label="Yopish"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
 			</section>
@@ -35,7 +35,7 @@
 					<div class="cn-hero__bal"><span class="cn-hero__coin" aria-hidden="true"><svg><use href="#i-coin"/></svg></span><b data-coin-bal>{{ sahifa.qoldiq }}</b><span>coin</span></div>
 					{# Referal statistikasi har doim ko'rinadi (nol bo'lsa ham) #}
 					{{ coin_stats(sahifa) }}
-					<h2 class="cn-hero__title" tabindex="-1"><span class="cn-t-long">Do‘stlaringizni taklif qiling — har bir yangi do‘st uchun <em>{{ referal_coin }} coin</em></span><span class="cn-t-short">Do‘stlarni taklif qiling: <em>+{{ referal_coin }} coin</em></span></h2>
+					<h2 class="cn-hero__title" tabindex="-1"><span class="cn-t-long">Do‘stlaringizni taklif qiling — xarid qilgan har bir do‘st uchun <em>{{ referal_coin }} coin</em></span><span class="cn-t-short">Do‘stlarni taklif qiling: <em>+{{ referal_coin }} coin</em></span></h2>
 					<p class="cn-hero__lead">Yig‘ilgan coin evaziga {{ shop.shop_name | e }} do‘konidan sovg‘alar oling.</p>
 				</div>
 				<div class="cn-share">

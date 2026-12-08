@@ -30,7 +30,7 @@ class CoinSahifaCase(UnitTestCase):
 		coin.harakat(owner, 7, "Admin")
 		s = coin.sahifa(cust, self.shop)
 		self.assertEqual(s["referal_coin"], 10)
-		self.assertEqual((s["taklif_soni"], s["yangi_soni"]), (3, 2))
+		self.assertEqual((s["taklif_soni"], s["xarid_soni"]), (3, 2))
 
 	def test_referal_coin_zero_without_history_or_member(self):
 		cust = test_coin.make_customer("+998900000615", "Yo'q")
@@ -42,7 +42,7 @@ class CoinSahifaCase(UnitTestCase):
 		owner, cust = make_customer_member(self.shop, "+998900000617", coin=0)
 		s = coin.sahifa(cust, self.shop)
 		out = frappe.render_template(MACROS + "{{ coin_stats(s) }}", {"s": s})
-		for label in ("Taklif qilganlar", "Yangi mijozlar", "Topilgan coin"):
+		for label in ("Taklif qilganlar", "Xarid qilganlar", "Topilgan coin"):
 			self.assertIn(label, out)
 		self.assertEqual(len(re.findall(r'class="cn-stat"', out)), 3)
 		self.assertEqual(re.findall(r"<b[^>]*>(\d+)</b>", out), ["0", "0", "0"])
@@ -60,7 +60,7 @@ class CoinSahifaCase(UnitTestCase):
 			{"h": {"sana": "01.01.2026", "izoh": "", "telefon": "+998 90 *** ** 11", **h}},
 		)
 		new = row(miqdor=5, turi="Referal")
-		self.assertIn("Yangi mijoz", new)
+		self.assertIn("Xarid qildi", new)
 		self.assertIn("+5", new)
 		old = row(miqdor=0, turi="Referal: oldin bor")
 		self.assertIn("Oldin ro‘yxatdan o‘tgan", old)

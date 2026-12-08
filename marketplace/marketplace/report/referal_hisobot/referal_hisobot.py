@@ -19,7 +19,8 @@ def get_columns():
 	return [
 		{"fieldname": "sayt_mijozi", "label": _("Mijoz"), "fieldtype": "Link", "options": "Sayt Mijozi", "width": 140},
 		{"fieldname": "telefon", "label": _("Telefon"), "fieldtype": "Data", "width": 140},
-		{"fieldname": "yangi", "label": _("Yangi do‘stlar (+5)"), "fieldtype": "Int", "width": 140},
+		{"fieldname": "yangi", "label": _("Xarid qilgan do‘stlar (+5)"), "fieldtype": "Int", "width": 170},
+		{"fieldname": "kutilmoqda", "label": _("Buyurtma kutilmoqda"), "fieldtype": "Int", "width": 150},
 		{"fieldname": "oldin_bor", "label": _("Oldin bor (+0)"), "fieldtype": "Int", "width": 120},
 		{"fieldname": "olgan", "label": _("Olgan coin"), "fieldtype": "Int", "width": 110},
 		{"fieldname": "sarflagan", "label": _("Sarflagan coin"), "fieldtype": "Int", "width": 120},
@@ -49,6 +50,11 @@ def get_data(filters):
 			m.name AS sayt_mijozi,
 			m.phone AS telefon,
 			SUM(h.turi = 'Referal') AS yangi,
+			-- Ro'yxatdan o'tgan, hali xarid qilmagan do'stlar (xarid qilgach «Referal» qatori paydo bo'ladi)
+			SUM(h.turi = 'Referal: kutilmoqda' AND NOT EXISTS (
+				SELECT 1 FROM `tabCoin Harakati` x
+				WHERE x.sayt_mijozi = h.sayt_mijozi AND x.turi = 'Referal' AND x.dost_telefon = h.dost_telefon
+			)) AS kutilmoqda,
 			SUM(h.turi = 'Referal: oldin bor') AS oldin_bor,
 			SUM(CASE WHEN h.miqdor > 0 AND h.turi != 'Qaytarildi' THEN h.miqdor ELSE 0 END) AS olgan,
 			-SUM(CASE WHEN h.miqdor < 0 OR h.turi = 'Qaytarildi' THEN h.miqdor ELSE 0 END) AS sarflagan,
@@ -63,6 +69,6 @@ def get_data(filters):
 		as_dict=True,
 	)
 	for r in rows:
-		for k in ("yangi", "oldin_bor", "olgan", "sarflagan", "qoldiq"):
+		for k in ("yangi", "kutilmoqda", "oldin_bor", "olgan", "sarflagan", "qoldiq"):
 			r[k] = cint(r[k])
 	return rows

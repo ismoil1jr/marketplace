@@ -1755,6 +1755,8 @@ html.sf-noscroll, html.sf-noscroll body { overflow: hidden; }
 .cn-stat span { font-size: 11.5px; line-height: 1.2; opacity: .88; }
 .cn-tag { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; line-height: 1.5; background: color-mix(in srgb, var(--muted) 14%, transparent); color: var(--muted); }
 .cn-tag--new { background: color-mix(in srgb, var(--pf-green) 14%, var(--surface)); color: var(--pf-green); }
+/* Ro'yxatdan o'tgan do'st hali xarid qilmagan — coin buyurtma tasdiqlangach tushadi */
+.cn-tag--wait { background: #FFF1E0; color: #A24E00; }
 .cn-row.is-zero .cn-row__ico { opacity: .75; }
 .cn-row__text small { display: block; }
 

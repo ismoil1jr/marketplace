@@ -74,11 +74,11 @@ class CoinCase(UnitTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			coin.harakat(m, 1, "Referal", shop="X")
 
-	def test_all_five_turlar_accepted(self):
+	def test_all_turlar_accepted(self):
 		m = make_sayt_mijozi(self.shop, "+998900000111")
-		for t in ("Referal", "Referal: oldin bor", "Xarid", "Qaytarildi", "Admin"):
+		for t in ("Referal", "Referal: oldin bor", "Referal: kutilmoqda", "Xarid", "Qaytarildi", "Admin"):
 			coin.harakat(m, 0, t)
-		self.assertEqual(frappe.db.count("Coin Harakati", {"sayt_mijozi": m}), 5)
+		self.assertEqual(frappe.db.count("Coin Harakati", {"sayt_mijozi": m}), 6)
 		self.assertEqual(
 			frappe.get_meta("Coin Harakati").get_field("turi").options.split("\n"), list(coin.TURLAR)
 		)
@@ -169,14 +169,16 @@ def past_order(shop, phone=None, customer=None, docstatus=1):
 
 
 class ReferalCase(CoinCase):
-	"""Referal: yangi do'st +5, bazada bor +0, o'zi taklif qilish va boshqa do'kon kodi e'tiborsiz."""
+	"""Referal (ro'yxatdan o'tish): yangi do'st — «kutilmoqda» (+0, coin xariddan keyin — test_referal_xarid), bazada bor +0,
+	o'zi taklif qilish va boshqa do'kon kodi e'tiborsiz."""
 
-	def test_new_friend_gives_5(self):
+	def test_new_friend_is_pending_without_coin(self):
 		owner = make_sayt_mijozi(self.shop, "+998900000201"); kod = coin.ensure_kod(owner)
 		self.assertTrue(coin.yangi_mijozmi(self.shop, "+998900000202"))
 		friend = make_sayt_mijozi(self.shop, "+998900000202")
 		coin.referal(self.shop, "+998900000202", True, kod)
-		self.assertEqual(frappe.db.get_value("Sayt Mijozi", owner, "coin"), 5)
+		self.assertEqual(frappe.db.get_value("Sayt Mijozi", owner, "coin"), 0)
+		self.assertEqual(frappe.db.get_value("Coin Harakati", {"sayt_mijozi": owner}, "turi"), "Referal: kutilmoqda")
 		self.assertEqual(frappe.db.get_value("Sayt Mijozi", friend, "taklif_qilgan"), owner)
 		self.assertEqual(frappe.db.get_value("Sayt Mijozi", friend, "coin"), 0)
 
@@ -229,7 +231,7 @@ class ReferalCase(CoinCase):
 		make_sayt_mijozi(self.shop, "+998900000211")
 		coin.referal(self.shop, "+998900000211", True, kod)
 		self.assertIsNone(coin.referal(self.shop, "+998900000211", True, kod))
-		self.assertEqual(frappe.db.get_value("Sayt Mijozi", owner, "coin"), 5)
+		self.assertEqual(frappe.db.count("Coin Harakati", {"sayt_mijozi": owner}), 1)
 
 	def test_ref_cookie_only_for_valid_code(self):
 		old = frappe.local.cookie_manager if hasattr(frappe.local, "cookie_manager") else None
@@ -272,11 +274,14 @@ class ReferalLoginCase(PhoneLoginCase):
 		out = phone_login.send_code(phone, captcha="ok")
 		return phone_login.login(phone, self.last_code(), out["rid"], shop=self.shop, oferta=True)
 
-	def test_login_credits_owner_from_cookie(self):
+	def test_login_links_friend_from_cookie_coin_comes_later(self):
 		owner = make_sayt_mijozi(self.shop, "+998900000212")
 		kod = coin.ensure_kod(owner)
 		self._login("+998900000213", kod)
-		self.assertEqual(frappe.db.get_value("Sayt Mijozi", owner, "coin"), 5)
+		self.assertEqual(frappe.db.get_value("Sayt Mijozi", owner, "coin"), 0)
+		self.assertEqual(frappe.db.get_value("Coin Harakati", {"sayt_mijozi": owner}, "turi"), "Referal: kutilmoqda")
+		friend = frappe.db.get_value("Sayt Mijozi", {"shop": self.shop, "phone": "+998900000213"}, "taklif_qilgan")
+		self.assertEqual(friend, owner)
 		frappe.local.cookie_manager.delete_cookie.assert_any_call("mp_ref")
 
 	def test_login_keeps_cookie_of_other_shop(self):
@@ -523,9 +528,9 @@ class CoinPageCase(UnitTestCase):
 			make_coin_tovar(self.other_shop, coin=1)
 		s = coin.sahifa(cust, self.shop)
 		self.assertEqual(
-			set(s), {"qoldiq", "havola", "tovarlar", "tarix", "taklif_soni", "yangi_soni", "referal_coin"}
+			set(s), {"qoldiq", "havola", "tovarlar", "tarix", "taklif_soni", "xarid_soni", "referal_coin"}
 		)
-		self.assertEqual((s["qoldiq"], s["taklif_soni"], s["yangi_soni"]), (5, 2, 1))
+		self.assertEqual((s["qoldiq"], s["taklif_soni"], s["xarid_soni"]), (5, 2, 1))
 		self.assertEqual(
 			[(t["coin"], t["yetadi"], t["kerak"]) for t in s["tovarlar"]], [(3, True, 0), (50, False, 45)]
 		)
@@ -544,7 +549,7 @@ class CoinPageCase(UnitTestCase):
 		cust = make_customer("+998900000405", "Coin yo'q")
 		make_coin_tovar(self.shop, coin=3)
 		s = coin.sahifa(cust, self.shop)
-		self.assertEqual((s["qoldiq"], s["havola"], s["tarix"], s["taklif_soni"], s["yangi_soni"]), (0, None, [], 0, 0))
+		self.assertEqual((s["qoldiq"], s["havola"], s["tarix"], s["taklif_soni"], s["xarid_soni"]), (0, None, [], 0, 0))
 		self.assertEqual([(t["coin"], t["yetadi"], t["kerak"]) for t in s["tovarlar"]], [(3, False, 3)])
 
 	def test_page_context_has_coin_balance(self):
@@ -614,7 +619,7 @@ class CoinKodCase(UnitTestCase):
 			{"h": {"miqdor": 5, "turi": "Referal", "telefon": coin.mask_phone("+998900000502"), "sana": "01.01.2026", "izoh": ""}},
 		)
 		self.assertIn("+998 90 *** ** 02", out)
-		self.assertIn("Yangi mijoz", out)
+		self.assertIn("Xarid qildi", out)
 
 
 class ReferalHisobotCase(UnitTestCase):
@@ -635,13 +640,18 @@ class ReferalHisobotCase(UnitTestCase):
 		coin.harakat(owner, 5, "Referal", dost_telefon="+998900000503")
 		coin.harakat(owner, 0, "Referal: oldin bor", dost_telefon="+998900000504")
 		coin.harakat(owner, -4, "Xarid")
+		# Ro'yxatdan o'tgan, xarid qilmagan do'st — «kutilmoqda»; xarid qilgani (503) kutilmoqda'da sanalmaydi
+		coin.harakat(owner, 0, "Referal: kutilmoqda", dost_telefon="+998900000506")
+		coin.harakat(owner, 0, "Referal: kutilmoqda", dost_telefon="+998900000503")
 		make_sayt_mijozi(self.other_shop, "+998900000505")
 		cols, data = self._run({"shop": self.shop})
 		row = next(r for r in data if r["sayt_mijozi"] == owner)
-		self.assertEqual((row["yangi"], row["oldin_bor"], row["olgan"], row["sarflagan"], row["qoldiq"]), (2, 1, 10, 4, 6))
+		self.assertEqual(
+			(row["yangi"], row["kutilmoqda"], row["oldin_bor"], row["olgan"], row["sarflagan"], row["qoldiq"]), (2, 1, 1, 10, 4, 6)
+		)
 		self.assertEqual(
 			[c["fieldname"] for c in cols],
-			["sayt_mijozi", "telefon", "yangi", "oldin_bor", "olgan", "sarflagan", "qoldiq"],
+			["sayt_mijozi", "telefon", "yangi", "kutilmoqda", "oldin_bor", "olgan", "sarflagan", "qoldiq"],
 		)
 
 	def test_refunded_purchase_is_neither_earned_nor_spent(self):

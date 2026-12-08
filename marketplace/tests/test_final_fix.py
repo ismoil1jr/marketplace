@@ -143,7 +143,8 @@ class CoinJoinCase(UnitTestCase):
 		self.assertEqual(frappe.db.count("Sayt Mijozi", {"shop": shop, "phone": phone}), 1)
 		self.assertEqual(frappe.db.get_value("Sayt Mijozi", row.name, "login_count"), 1)
 
-	def test_same_shop_cookie_credits_owner_once(self):
+	def test_same_shop_cookie_links_friend_once(self):
+		# Coin do'st xarid qilganda tushadi (test_referal_xarid); qo'shilishda — bitta «kutilmoqda» qatori
 		shop = self._shops()[0]
 		owner = make_sayt_mijozi(shop, "+998900000602")
 		kod = coin.ensure_kod(owner)
@@ -152,7 +153,10 @@ class CoinJoinCase(UnitTestCase):
 		with self._as(cust, phone, cookie=kod):
 			api.coin_qoshil(shop)
 			api.coin_qoshil(shop)
-		self.assertEqual(frappe.db.get_value("Sayt Mijozi", owner, "coin"), 5)
+		self.assertEqual(frappe.db.get_value("Sayt Mijozi", owner, "coin"), 0)
+		self.assertEqual(
+			frappe.get_all("Coin Harakati", {"sayt_mijozi": owner}, pluck="turi"), ["Referal: kutilmoqda"]
+		)
 		frappe.local.cookie_manager.delete_cookie.assert_any_call("mp_ref")
 
 	def test_other_shop_cookie_is_ignored(self):

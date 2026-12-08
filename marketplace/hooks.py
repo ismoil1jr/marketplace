@@ -324,7 +324,10 @@ doc_events = {
 		# on_change: db_set (to'lov holati, ERPNext yetkazish foizi) va bekor qilishdan keyin ham chaqiriladi.
 		# Keyin — Desk «Buyurtmalar» belgisi (to'lov kutilmoqda + topshirilmagan coin buyurtma); tartib muhim:
 		# coin_order_sync Desk «Cancel»da to'lov holatini «Bekor» qiladi
-		"on_change": ["marketplace.orders.coin_order_sync", "marketplace.orders.sync_buyurtmalar_flag"],
+		# Referal: taklif qilingan do'stning birinchi tasdiqlangan buyurtmasi («Oladi» yoki to'langan) — havola egasiga +5
+		"on_change": [
+			"marketplace.orders.coin_order_sync", "marketplace.orders.sync_buyurtmalar_flag", "marketplace.coin.referal_xarid",
+		],
 	},
 	"Delivery Note": {
 		"before_validate": "marketplace.permissions.set_shop",

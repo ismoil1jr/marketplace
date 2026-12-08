@@ -1,5 +1,5 @@
 """Coin sahifasi (telefonda): referal statistikasi doim ko'rinadi, birinchi sovg'a kartasi birinchi ekranda, «Qanday ishlaydi?»
-yig'ilgan/ochiq, tablar yopishqoq, nusxalash/ulashish, tarixdagi «Yangi mijoz · +5» / «Oldin ro‘yxatdan o‘tgan · +0», gorizontal
+yig'ilgan/ochiq, tablar yopishqoq, nusxalash/ulashish, tarixdagi «Xarid qildi · +5» / «Oldin ro‘yxatdan o‘tgan · +0», gorizontal
 aylanish yo'q (360/390/430/1024/1440), «Havolamni olish» holati. Talab: do'konda kamida 1 ta faol Coin Tovar (demo)."""
 import json
 from playwright.sync_api import sync_playwright
@@ -53,7 +53,7 @@ try:
             assert pg.evaluate(OVERFLOW), f"{w}: gorizontal aylanish"
             assert pg.evaluate(STATS) == ["2", "1", "5"], (w, pg.evaluate(STATS))      # taklif / yangi / topilgan coin
             labels = pg.locator(".cn-stat span").all_inner_texts()
-            assert labels == ["Taklif qilganlar", "Yangi mijozlar", "Topilgan coin"], labels
+            assert labels == ["Taklif qilganlar", "Xarid qilganlar", "Topilgan coin"], labels
             assert all(pg.locator(".cn-stat").nth(i).is_visible() for i in range(3))
             # tushuntirish kartasi: birinchi kirishda hero ustida, ✕ bilan yopiladi, qayta kirganda umuman chiqmaydi
             assert pg.locator("#cn-intro").is_visible() and pg.locator("#cn-intro .cn-steps li").count() == 3
@@ -98,7 +98,7 @@ try:
             pg.locator("#tab-tarix").click(); pg.wait_for_timeout(300)
             rows = pg.locator(".cn-row")
             txt = [r.inner_text().replace("\n", " ") for r in rows.all()]
-            assert any("Yangi mijoz" in t and t.endswith("+5") for t in txt), txt
+            assert any("Xarid qildi" in t and t.endswith("+5") for t in txt), txt
             assert any("Oldin ro‘yxatdan o‘tgan" in t and t.endswith("+0") for t in txt), txt
             assert pg.evaluate(OVERFLOW) and pg.locator(".cn-stat").first.is_visible()
             pg.screenshot(path=str(SHOT / f"coin_{w}_tarix.png"))

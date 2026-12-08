@@ -80,7 +80,12 @@ holat (Chop etilgan / Yashirilgan), javob, javob_bergan, javob_vaqti.
 2. `?ref=` bilan kirilsa kod do‘kon bo‘yicha cookie’ga yoziladi (30 kun, oxirgi havola yutadi).
 3. SMS bilan kirishda cookie’da kod bo‘lsa:
    - kirgan odam shu do‘kon uchun **yangi** bo‘lsa (shu do‘konda `Sayt Mijozi` yo‘q **va** shu do‘konda shu telefon
-     bilan topshirilgan/tasdiqlangan buyurtma yo‘q) → havola egasiga **+5**, `taklif_qilgan` yoziladi;
+     bilan topshirilgan/tasdiqlangan buyurtma yo‘q) → `taklif_qilgan` yoziladi, egasining tarixiga **+0
+     «Referal: kutilmoqda»** («Buyurtma kutilmoqda»). **2026-12-08 (CEO):** coin ro‘yxatdan o‘tishda emas — do‘stning
+     birinchi tasdiqlangan buyurtmasida: menejer «Oladi» desa yoki do‘st Click/Payme bilan to‘lasa → egasiga **+5**
+     («Referal», izohda buyurtma raqami), do‘st boshiga bir marta (`coin.referal_xarid`, Sales Order on_change).
+     Bekor qilingan va coin bilan olingan buyurtma hisoblanmaydi. Sabab: aks holda tanishlarni ro‘yxatdan o‘tkazib,
+     coin yig‘ib, do‘kondan tekinga narsa olish mumkin edi;
    - aks holda (bazada bor) → tarixga **+0** qatori («oldin ro‘yxatdan o‘tgan»);
    - o‘zini o‘zi taklif qilish — hisobga olinmaydi; bitta (egasi, telefon) jufti uchun faqat bitta qator.
    - Kirgan odamning o‘ziga coin berilmaydi.
