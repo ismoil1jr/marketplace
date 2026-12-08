@@ -208,6 +208,7 @@ def _build_catalog(shop):
 				# Katalog filtri: sotuvda bor rang/o'lchamlar (storefront._variant_values)
 				"colors": options.get(i.name, {}).get("colors", []),
 				"sizes": options.get(i.name, {}).get("sizes", []),
+				"skus": options.get(i.name, {}).get("skus", []),
 				# Kartadagi ★ — faqat chop etilgan sharhlardan; sharhsiz tovarda 0.0 / 0
 				"rating": ratings.get(i.name, (0.0, 0))[0],
 				"reviews": ratings.get(i.name, (0.0, 0))[1],
@@ -578,24 +579,32 @@ def _get_variant_stock(templates, warehouse):
 
 
 def _variant_values(rows, stock):
-	"""Katalog filtri uchun: {shablon: {"colors": [..], "sizes": [..]}}. Sotuvda bor variantlardan; hech biri
+	"""Katalog filtri uchun: {shablon: {"colors": [..], "sizes": [..], "skus": [[rang, o'lcham], ..]}}.
+	skus — har variantning juftligi: «Jigarrang + XXL» tanlansa, aynan shu variant bor tovar chiqadi (rang va o'lcham
+	alohida ro'yxat bo'lsa Jigarrang-XL + Qora-XXL tovari ham chiqib qolardi). Sotuvda bor variantlardan; hech biri
 	sotuvda bo'lmasa — barcha faol variantlardan («Tugagan» tovar ham rang bo'yicha topilsin)."""
 	from marketplace.setup import COLOR_ATTR, SIZE_ATTR
 
-	key = {COLOR_ATTR: "colors", SIZE_ATTR: "sizes"}
-	every, live = {}, {}
+	variants = {}  # {variant: [shablon, rang, o'lcham]}, kelish tartibida
 	for r in rows:
-		field = key.get(r["attribute"])
-		if not field or not r["attribute_value"]:
+		if r["attribute"] not in (COLOR_ATTR, SIZE_ATTR) or not r["attribute_value"]:
 			continue
-		targets = [every]
-		if flt(stock.get(r["parent"])) > 0:
-			targets.append(live)
-		for out in targets:
-			values = out.setdefault(r["variant_of"], {"colors": [], "sizes": []})[field]
-			if r["attribute_value"] not in values:
-				values.append(r["attribute_value"])
-	return {t: live.get(t) or v for t, v in every.items()}
+		v = variants.setdefault(r["parent"], [r["variant_of"], "", ""])
+		v[1 if r["attribute"] == COLOR_ATTR else 2] = r["attribute_value"]
+	every, live = {}, {}
+	for code, (template, color, size) in variants.items():
+		every.setdefault(template, []).append((color, size))
+		if flt(stock.get(code)) > 0:
+			live.setdefault(template, []).append((color, size))
+	out = {}
+	for template, pairs in every.items():
+		pairs = list(dict.fromkeys(live.get(template) or pairs))
+		out[template] = {
+			"colors": list(dict.fromkeys(c for c, _ in pairs if c)),
+			"sizes": list(dict.fromkeys(z for _, z in pairs if z)),
+			"skus": [[c, z] for c, z in pairs],
+		}
+	return out
 
 
 def _catalog_facets(items, color_order, hexes, size_rank):
@@ -711,7 +720,7 @@ def _build_auto_cart(shop):
 
 def _cache_key(shop_name):
 	# Tuzilma o'zgarsa versiyani oshiring: eski kesh avtomatik e'tiborsiz qoladi
-	return f"marketplace:catalog:v6:{shop_name}"
+	return f"marketplace:catalog:v7:{shop_name}"
 
 
 def _selling_price_list():

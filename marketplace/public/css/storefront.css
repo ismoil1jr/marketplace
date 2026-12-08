@@ -201,6 +201,17 @@ svg { width: 20px; height: 20px; flex: none; }
 .sf-fp__sizes { display: flex; flex-wrap: wrap; gap: 8px; }
 .sf-fp__sizes button { min-width: 48px; height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font-size: 14px; font-weight: 500; }
 .sf-fp__sizes button[aria-pressed=true] { background: var(--dark); border-color: var(--dark); color: var(--surface); }
+.sf-fp__group.is-flat .sf-slider { opacity: .4; } /* natijada bitta narx */
+/* Qidiruvda mos kategoriyalar */
+.sf-suggest {
+	position: fixed; z-index: 70; max-height: 60vh; overflow-y: auto; padding: 6px;
+	background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 32px rgb(0 0 0 / .14);
+}
+.sf-suggest__title { margin: 6px 10px; color: var(--muted); font-size: 12px; }
+.sf-suggest__item { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding: 0 10px; border-radius: 10px; color: var(--ink); text-align: left; font-size: 15px; }
+.sf-suggest__item b { font-weight: 600; }
+.sf-suggest__item small { flex: none; color: var(--muted); font-size: 13px; }
+.sf-suggest__item:hover, .sf-suggest__item.is-active { background: var(--bg); }
 .sf-reset { height: 44px; padding: 0 14px; border-radius: 12px; border: 1px dashed var(--line); color: var(--muted); font-size: 14px; font-weight: 500; }
 .sf-reset[hidden] { display: none; }
 
@@ -840,8 +851,9 @@ html.sf-noscroll, html.sf-noscroll body { overflow: hidden; }
 	.sf-main__body { min-width: 0; }
 
 	.sf-filters, .sf-filters.is-open {
-		display: block; position: sticky; top: 100px; z-index: auto; align-self: start; width: auto; max-height: calc(100vh - 116px); overflow-y: auto;
-		scrollbar-width: thin; background: none; border-radius: 0; box-shadow: none; transform: none; animation: none;
+		/* Uzum kabi sahifa bilan birga aylanadi: ichki aylantirish chizig'i yo'q, tutqich/«tozalash» kesilmaydi */
+		display: block; position: static; z-index: auto; align-self: start; width: auto; max-height: none; overflow: visible;
+		background: none; border-radius: 0; box-shadow: none; transform: none; animation: none;
 	}
 	.sf-filters .sf-fsheet__head, .sf-filters [data-filter-apply] { display: none; }
 	.sf-filters .sf-fsheet__body { padding: 0; overflow: visible; }

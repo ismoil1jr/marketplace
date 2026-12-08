@@ -5,7 +5,9 @@ from playwright.sync_api import sync_playwright
 import _helpers as h
 
 VITRINA, KATALOG = h.SHOP, "bunyod-mebel"
-SHOWN = "[...document.querySelectorAll('[data-grid] .sf-card:not([hidden])')].map(c=>({p:+c.dataset.price,c:(c.dataset.colors||'').split('|'),s:(c.dataset.sizes||'').split('|'),sale:!!c.dataset.sale,st:c.dataset.instock}))"
+CARD = "c=>({code:c.dataset.code,p:+c.dataset.price,k:JSON.parse(c.dataset.skus||'[]'),g:(c.dataset.groups||c.dataset.group||'').split('|'),sale:!!c.dataset.sale,st:c.dataset.instock})"
+SHOWN = f"[...document.querySelectorAll('[data-grid] .sf-card:not([hidden])')].map({CARD})"
+ALL = f"[...document.querySelectorAll('[data-grid] .sf-card')].map({CARD})"
 TOTAL = "document.querySelectorAll('[data-grid] .sf-card').length"
 DIGITS = "(s)=>+document.querySelector(s).value.replace(/\\D/g,'')"
 LOCKED = "getComputedStyle(document.documentElement).overflow==='hidden'"
@@ -46,11 +48,12 @@ def check_facets(pg, scope):
     if colors.count():
         color = colors.nth(2).get_attribute("value")      # «Ko'k» — apostrofli
         colors.nth(2).check(); pg.wait_for_timeout(200)
-        cards = shown(pg); assert cards and all(color in c["c"] for c in cards), (color, cards)
+        cards = shown(pg); assert cards and all(any(k[0] == color for k in c["k"]) for c in cards), (color, cards)
         size_btn = pg.locator(f"{scope} button[data-facet=sizes]").first
         size = size_btn.get_attribute("data-value"); size_btn.click(); pg.wait_for_timeout(200)
         assert size_btn.get_attribute("aria-pressed") == "true"
-        assert all(color in c["c"] and size in c["s"] for c in shown(pg))
+        # Rang + o'lcham — bitta variantda (juftlik), alohida emas
+        assert all(any(k == [color, size] for k in c["k"]) for c in shown(pg)), (color, size, shown(pg))
         pg.locator(f"{scope} [data-reset-filters]:visible").first.click(); pg.wait_for_timeout(200)
         assert not colors.nth(2).is_checked() and size_btn.get_attribute("aria-pressed") == "false"
     if pg.locator(f"{scope} [data-sale-only]").count():
@@ -59,7 +62,10 @@ def check_facets(pg, scope):
         pg.locator(f"{scope} [data-reset-filters]:visible").first.click(); pg.wait_for_timeout(200)
     if pg.locator(f"{scope} input[data-instock]").count():
         pg.locator(f"{scope} input[data-instock]").check(); pg.wait_for_timeout(200)
-        assert all(c["st"] == "1" for c in shown(pg))
+        cards = shown(pg); assert all(c["st"] == "1" for c in cards)
+        # Chegara — joriy natijadagi eng arzon / eng qimmat narx (Tugagan qimmat tovar hisobga kirmaydi)
+        prices = [c["p"] for c in cards if c["p"]]
+        assert (pg.evaluate(DIGITS, f"{scope} [data-min]"), pg.evaluate(DIGITS, f"{scope} [data-max]")) == (min(prices), max(prices)), prices
         pg.locator(f"{scope} [data-reset-filters]:visible").first.click(); pg.wait_for_timeout(200)
     assert len(shown(pg)) == total
     assert pg.locator("[data-filter-count]:visible").count() == 0
@@ -106,6 +112,37 @@ with sync_playwright() as p:
     check_facets(pg, ".sf-filters")
     pg.screenshot(path=str(h.SHOTS / "filter_vitrina_1440.png"), full_page=True)
     ctx.close()
+    # Vitrina, kompyuter: Rubashka (Jigarrang faqat XL, XXL faqat Qora) «Jigarrang + XXL» da chiqmaydi
+    ctx, pg = page(1440, 900, f"/s/{VITRINA}")
+    pg.locator(".sf-filters input[data-facet=colors][value=Jigarrang]").check()
+    pg.locator(".sf-filters button[data-facet=sizes][data-value=XXL]").click(); pg.wait_for_timeout(200)
+    want = sorted(c["code"] for c in pg.evaluate(ALL) if ["Jigarrang", "XXL"] in c["k"])
+    assert want and sorted(c["code"] for c in shown(pg)) == want, (want, shown(pg))
+    assert f"{VITRINA}-rubashka" not in want
+    pg.locator(".sf-filters [data-reset-filters]:visible").first.click(); pg.wait_for_timeout(200)
+    # Kategoriya tanlansa narx chegarasi shu kategoriyaning eng arzon / eng qimmat tovari
+    group = pg.locator(".sf-catlist button[data-group]:not([data-group='']):not([data-fav-filter])").nth(1)
+    group.click(); pg.wait_for_timeout(250)
+    prices = [c["p"] for c in shown(pg) if c["p"]]
+    if len(set(prices)) > 1:
+        assert (pg.evaluate(DIGITS, ".sf-filters [data-min]"), pg.evaluate(DIGITS, ".sf-filters [data-max]")) == (min(prices), max(prices))
+    pg.locator(".sf-catlist button[data-group='']").click(); pg.wait_for_timeout(250)
+    # Chap ustunda ichki aylantirish chizig'i yo'q, o'ng tutqich va «tozalash» kesilmaydi
+    box = pg.evaluate("(()=>{const f=document.querySelector('.sf-filters');const s=getComputedStyle(f);return {oy:s.overflowY,sh:f.scrollHeight,ch:f.clientHeight}})()")
+    assert box["oy"] == "visible" and box["sh"] <= box["ch"] + 1, box
+    # Qidiruv: yozilganda mos kategoriyalar chiqadi; bosilsa shu kategoriya ochiladi
+    pg.locator(".sf-search--top input[data-search]").fill("kurt"); pg.wait_for_timeout(400)
+    sug = pg.locator(".sf-suggest [data-suggest-group]")
+    assert sug.count() >= 1, "qidiruvda kategoriya taklifi yo'q"
+    texts = sug.all_inner_texts(); assert any("Kurtkalar" in t for t in texts), texts
+    sug.filter(has_text="Kurtkalar").first.click(); pg.wait_for_timeout(400)
+    assert "kategoriya=Kurtkalar" in pg.url, pg.url
+    assert shown(pg) and all("Kurtkalar" in c["g"] for c in shown(pg)), shown(pg)
+    assert not pg.locator(".sf-suggest").is_visible()
+    pg.locator(".sf-search--top input[data-search]").fill("kiyim"); pg.wait_for_timeout(400)
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+    assert not pg.locator(".sf-suggest").is_visible()
+    ctx.close()
     # Vitrina, telefon: oyna; ochiq holda kompyuter kengligiga o'tsa qulf qolmaydi
     for w in (390, 360):
         ctx, pg = page(w, 844, f"/s/{VITRINA}")
@@ -134,7 +171,7 @@ with sync_playwright() as p:
         mx = pg.evaluate(DIGITS, ".sf-filters [data-max]")
         assert len(cards) < total and all(c["p"] <= mx for c in cards), (ticked, moved, len(cards), total)
         if ticked:
-            assert all(color.get_attribute("value") in c["c"] for c in cards)
+            assert all(any(k[0] == color.get_attribute("value") for k in c["k"]) for c in cards)
         assert pg.locator(".sf-filters [data-reset-filters]:visible").count() == 1
     else:
         assert len(cards) == total

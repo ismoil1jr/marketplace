@@ -292,45 +292,57 @@
 	}
 
 	// ---------- Katalog filtri: ikki tutqichli narx slayderi ----------
-	// «dan/gacha» do'konning eng arzon/eng qimmat narxi bilan to'lgan; slayder darhol filtrlaydi, maydon esa
-	// Enter yoki maydondan chiqqanda (yozib turganda natijalar sakramasin). Chegaradan tashqari son — chegaraga qisiladi
+	// Chegara — joriy natijadagi (kategoriya, qidiruv, rang/o'lcham, sotuvda bor) eng arzon / eng qimmat narx: setBounds().
+	// Slayder darhol filtrlaydi, «dan/gacha» maydoni — Enter yoki maydondan chiqqanda (yozib turganda natijalar sakramasin).
+	// Chegaradan tashqari son chegaraga qisiladi; chegaraga teng narx = tanlanmagan (null)
 	function initPriceRange(onChange) {
 		const box = $("[data-price-range]");
 		if (!box) return null;
-		const lo = +box.dataset.lo, hi = +box.dataset.hi;
+		let lo = +box.dataset.lo, hi = +box.dataset.hi;
+		let a = null, b = null;
 		const fMin = $("[data-min]", box), fMax = $("[data-max]", box);
 		const rMin = $("[data-range-min]", box), rMax = $("[data-range-max]", box), fill = $("[data-range-fill]", box);
 		const STEPS = +rMax.max;
-		const unit = 10 ** Math.max(0, Math.floor(Math.log10(hi - lo)) - 2); // oraliq narxlar yaxlit: 1 000, 10 000…
-		const toPrice = (pos) => (pos <= 0 ? lo : pos >= STEPS ? hi : Math.min(hi, Math.max(lo, Math.round((lo + ((hi - lo) * pos) / STEPS) / unit) * unit)));
-		const toPos = (v) => Math.round(((v - lo) / (hi - lo)) * STEPS);
+		const clamp = (v) => Math.min(hi, Math.max(lo, v));
+		const unit = () => 10 ** Math.max(0, Math.floor(Math.log10(Math.max(hi - lo, 1))) - 2); // yaxlit: 1 000, 10 000…
+		const toPrice = (pos) => (pos <= 0 ? lo : pos >= STEPS ? hi : clamp(Math.round((lo + ((hi - lo) * pos) / STEPS) / unit()) * unit()));
+		const toPos = (v) => (hi > lo ? Math.round(((v - lo) / (hi - lo)) * STEPS) : 0);
 		const group = (v) => String(v).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
 		const read = (el, fallback) => {
 			const d = el.value.replace(/\D/g, "");
-			return d ? Math.min(hi, Math.max(lo, +d)) : fallback;
+			return d ? clamp(+d) : fallback;
 		};
 		function paint() {
 			fill.style.left = `${(rMin.value / STEPS) * 100}%`;
 			fill.style.right = `${100 - (rMax.value / STEPS) * 100}%`;
 			rMin.style.zIndex = +rMin.value >= STEPS - 5 ? 3 : ""; // ikkalasi o'ng chetda — chap tutqich ustida, ushlasa bo'lsin
 		}
+		function render() {
+			fMin.value = group(a ?? lo);
+			fMax.value = group(b ?? hi);
+			rMin.value = a == null ? 0 : toPos(a);
+			rMax.value = b == null ? STEPS : toPos(b);
+			const flat = hi <= lo; // natijada bitta narx — surishga joy yo'q
+			rMin.disabled = rMax.disabled = fMin.readOnly = fMax.readOnly = flat;
+			box.classList.toggle("is-flat", flat);
+			paint();
+		}
 		function fromSlider(e) {
 			if (+rMin.value > +rMax.value) (e.target === rMin ? rMin : rMax).value = e.target === rMin ? rMax.value : rMin.value;
-			const a = toPrice(+rMin.value), b = toPrice(+rMax.value);
-			fMin.value = group(a);
-			fMax.value = group(b);
+			a = +rMin.value <= 0 ? null : toPrice(+rMin.value);
+			b = +rMax.value >= STEPS ? null : toPrice(+rMax.value);
+			fMin.value = group(a ?? lo);
+			fMax.value = group(b ?? hi);
 			paint();
-			onChange(a, b, lo, hi);
+			onChange();
 		}
 		function fromFields() {
-			let a = read(fMin, lo), b = read(fMax, hi);
-			if (a > b) [a, b] = [b, a];
-			fMin.value = group(a);
-			fMax.value = group(b);
-			rMin.value = toPos(a);
-			rMax.value = toPos(b);
-			paint();
-			onChange(a, b, lo, hi);
+			let x = read(fMin, lo), y = read(fMax, hi);
+			if (x > y) [x, y] = [y, x];
+			a = x <= lo ? null : x;
+			b = y >= hi ? null : y;
+			render();
+			onChange();
 		}
 		rMin.addEventListener("input", fromSlider);
 		rMax.addEventListener("input", fromSlider);
@@ -340,19 +352,26 @@
 		});
 		paint();
 		return {
-			// Orqaga qaytilganda brauzer slayder holatini tiklaydi (matn maydonlari autocomplete=off) — filtr ham shunga mos
+			value: () => ({ min: a ?? 0, max: b ?? Infinity }),
+			// Kategoriya / filtr o'zgarganda: yangi chegara, tanlangan narx unga qisiladi
+			setBounds(newLo, newHi) {
+				if (newLo === lo && newHi === hi) return;
+				lo = newLo;
+				hi = newHi;
+				if (a != null) a = clamp(a) <= lo ? null : clamp(a);
+				if (b != null) b = clamp(b) >= hi ? null : clamp(b);
+				render();
+			},
+			// Orqaga qaytilganda brauzer slayder holatini tiklaydi (matn maydonlari autocomplete=off)
 			moved: () => +rMin.value !== 0 || +rMax.value !== STEPS,
 			restore() {
-				if (+rMin.value === 0 && +rMax.value === STEPS) return false;
-				fromSlider({ target: rMax });
-				return true;
+				a = +rMin.value <= 0 ? null : toPrice(+rMin.value);
+				b = +rMax.value >= STEPS ? null : toPrice(+rMax.value);
+				render();
 			},
 			reset() {
-				fMin.value = group(lo);
-				fMax.value = group(hi);
-				rMin.value = 0;
-				rMax.value = STEPS;
-				paint();
+				a = b = null;
+				render();
 			},
 		};
 	}
@@ -402,8 +421,13 @@
 		if (!grid) return;
 		const cards = $$(".sf-card", grid);
 		const state = { group: "", q: "", min: 0, max: Infinity, sort: "new", instock: false, sale: false, colors: new Set(), sizes: new Set() };
-		// Rang/o'lcham: filtr ichida «yoki», filtrlar orasida «va» (kartada data-colors="Oq|Ko‘k")
-		const hasAny = (list, chosen) => !chosen.size || (list || "").split("|").some((v) => chosen.has(v));
+		// Rang/o'lcham: filtr ichida «yoki», filtrlar orasida «va» — bitta variantda (kartada data-skus='[["Oq","M"],…]'):
+		// «Jigarrang + XXL» — Jigarrang-XXL varianti bor tovar, Jigarrang-XL + Qora-XXL tovari emas
+		const skus = new Map(cards.map((c) => { try { return [c, JSON.parse(c.dataset.skus || "[]")]; } catch { return [c, []]; } }));
+		const variantOk = (card) => (!state.colors.size && !state.sizes.size) ||
+			skus.get(card).some(([c, z]) => (!state.colors.size || state.colors.has(c)) && (!state.sizes.size || state.sizes.has(z)));
+		// Birinchi apply() dan oldin (havoladagi ?kategoriya= darhol chegarani o'zgartiradi)
+		const price = initPriceRange(() => apply());
 
 		function matchesGroup(card) {
 			switch (state.group) {
@@ -418,15 +442,22 @@
 
 		function apply() {
 			let shown = 0;
+			// Avval narxdan boshqa hamma filtr; narx chegarasi shu natijadan (Uzum kabi), keyin narx
+			const base = cards.filter((card) =>
+				matchesGroup(card) &&
+				(!state.q || card.dataset.name.includes(state.q)) &&
+				(!state.instock || card.dataset.instock === "1") &&
+				(!state.sale || !!card.dataset.sale) &&
+				variantOk(card));
+			if (price) {
+				const prices = base.map((c) => +c.dataset.price).filter((v) => v > 0);
+				if (prices.length) price.setBounds(Math.floor(Math.min(...prices)), Math.ceil(Math.max(...prices)));
+				Object.assign(state, price.value());
+			}
+			const inBase = new Set(base);
 			for (const card of cards) {
-				const price = +card.dataset.price;
-				const ok =
-					matchesGroup(card) &&
-					(!state.q || card.dataset.name.includes(state.q)) &&
-					price >= state.min && price <= state.max &&
-					(!state.instock || card.dataset.instock === "1") &&
-					(!state.sale || !!card.dataset.sale) &&
-					hasAny(card.dataset.colors, state.colors) && hasAny(card.dataset.sizes, state.sizes);
+				const p = +card.dataset.price;
+				const ok = inBase.has(card) && p >= state.min && p <= state.max;
 				card.hidden = !ok;
 				if (ok) shown++;
 			}
@@ -534,6 +565,100 @@
 				}, 120);
 			})
 		);
+		// Qidiruvda mos kategoriyalar (Uzum kabi): nomi so'zga mos kategoriyalar (bosilsa — kategoriya, qidiruv tozalanadi) va
+		// so'zga mos tovarlar turgan kategoriyalar (bosilsa — shu kategoriya ichida shu so'z)
+		const escHtml = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+		const catCount = new Map();
+		for (const card of cards) {
+			for (const g of new Set((card.dataset.groups || card.dataset.group || "").split("|").filter(Boolean))) catCount.set(g, (catCount.get(g) || 0) + 1);
+		}
+		const suggest = document.createElement("div");
+		suggest.className = "sf-suggest";
+		suggest.id = "sf-suggest";
+		suggest.hidden = true;
+		suggest.setAttribute("role", "listbox");
+		suggest.setAttribute("aria-label", "Mos kategoriyalar");
+		document.body.append(suggest);
+		let suggestFor = null;
+		function placeSuggest() {
+			if (!suggestFor) return;
+			const r = (suggestFor.closest("label, form") || suggestFor).getBoundingClientRect();
+			Object.assign(suggest.style, { left: `${r.left}px`, top: `${r.bottom + 6}px`, width: `${Math.max(r.width, 260)}px` });
+		}
+		function closeSuggest() {
+			suggest.hidden = true;
+			if (suggestFor) { suggestFor.setAttribute("aria-expanded", "false"); suggestFor.removeAttribute("aria-activedescendant"); }
+			suggestFor = null;
+		}
+		function openSuggest(input) {
+			const typed = input.value.trim(), q = typed.toLowerCase();
+			if (q.length < 2) return closeSuggest();
+			const hits = new Map(); // kategoriya → { n, byName }
+			for (const [g, n] of catCount) if (g.toLowerCase().includes(q)) hits.set(g, { n, byName: true });
+			for (const card of cards) {
+				const g = card.dataset.group;
+				if (!g || !card.dataset.name.includes(q) || hits.get(g)?.byName) continue;
+				const hit = hits.get(g) || { n: 0, byName: false };
+				hit.n++;
+				hits.set(g, hit);
+			}
+			const list = [...hits].sort((x, y) => y[1].byName - x[1].byName || y[1].n - x[1].n).slice(0, 6);
+			if (!list.length) return closeSuggest();
+			suggest.innerHTML = `<p class="sf-suggest__title">Kategoriyalar</p>${list.map(([g, hit], i) =>
+				`<button type="button" role="option" id="sf-sug-${i}" class="sf-suggest__item" data-suggest-group="${escHtml(g)}" data-by-name="${hit.byName ? 1 : ""}">` +
+				`<span>${hit.byName ? `<b>${escHtml(g)}</b>` : `«${escHtml(typed)}» — <b>${escHtml(g)}</b>`}</span><small>${hit.n} ta</small></button>`).join("")}`;
+			suggestFor = input;
+			input.setAttribute("aria-expanded", "true");
+			suggest.hidden = false;
+			placeSuggest();
+		}
+		function pickSuggest(btn) {
+			if (btn.dataset.byName) {
+				clearTimeout(t);
+				state.q = "";
+				$$("[data-search]").forEach((input) => (input.value = ""));
+			}
+			const input = suggestFor;
+			closeSuggest();
+			input?.blur();
+			setGroup(btn.dataset.suggestGroup);
+			grid.scrollIntoView({ behavior: "smooth", block: "start" });
+		}
+		suggest.addEventListener("mousedown", (e) => e.preventDefault()); // bosilganda qidiruv fokusini yo'qotmasin
+		suggest.addEventListener("click", (e) => {
+			const btn = e.target.closest("[data-suggest-group]");
+			if (btn) pickSuggest(btn);
+		});
+		$$("[data-search]").forEach((input) => {
+			input.setAttribute("autocomplete", "off");
+			input.setAttribute("role", "combobox");
+			input.setAttribute("aria-autocomplete", "list");
+			input.setAttribute("aria-controls", "sf-suggest");
+			input.setAttribute("aria-expanded", "false");
+			input.addEventListener("input", () => openSuggest(input));
+			input.addEventListener("focus", () => openSuggest(input));
+			input.addEventListener("blur", closeSuggest);
+			input.addEventListener("keydown", (e) => {
+				if (suggest.hidden || suggestFor !== input) return;
+				const items = $$("[data-suggest-group]", suggest);
+				const cur = items.findIndex((b) => b.classList.contains("is-active"));
+				if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+					e.preventDefault();
+					const n = (cur + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+					items.forEach((b, i) => b.classList.toggle("is-active", i === n));
+					input.setAttribute("aria-activedescendant", items[n].id);
+				} else if (e.key === "Enter" && cur >= 0) {
+					e.preventDefault();
+					pickSuggest(items[cur]);
+				} else if (e.key === "Escape") {
+					e.stopPropagation();
+					closeSuggest();
+				}
+			});
+		});
+		window.addEventListener("resize", placeSuggest);
+		window.addEventListener("scroll", placeSuggest, { passive: true });
+
 		// Tovar sahifasidagi qidiruvdan kelgan (?q=...): so'z qidiruvga yoziladi, ko'rinib turgan maydon fokuslanadi
 		const q0 = initParams.get("q");
 		if (q0 !== null) {
@@ -572,11 +697,7 @@
 			input.focus({ preventScroll: true });
 		});
 
-		const price = initPriceRange((a, b, lo, hi) => {
-			state.min = a > lo ? a : 0;
-			state.max = b < hi ? b : Infinity;
-			apply();
-		});
+
 		const instock = $("input[data-instock]");
 		instock?.addEventListener("change", () => { state.instock = instock.checked; apply(); });
 		const saleOnly = $("input[data-sale-only]");
@@ -635,7 +756,8 @@
 			if (!dirty) return;
 			Object.assign(state, { instock: !!instock?.checked, sale: !!saleOnly?.checked, colors: new Set(colors), sizes: new Set(sizes) });
 			if (sortSel) state.sort = sortSel.value;
-			if (!price?.restore()) apply(); // restore() slayderdan narxni oladi va o'zi apply() chaqiradi
+			price?.restore();
+			apply();
 		}
 		restoreFilters();
 		window.addEventListener("pageshow", (e) => { if (!e.persisted) restoreFilters(); });

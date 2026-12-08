@@ -61,7 +61,7 @@
 			{% for p in catalog["items"] %}
 			<article class="sf-card kt-row{% if p.coming_soon %} is-soon{% endif %}" data-code="{{ p.code }}" data-group="{{ p.group }}" data-groups="{{ p.groups or p.group }}" data-price="{{ p.price }}"
 				data-name="{{ (p.name ~ ' ' ~ (p.spec or '') ~ ' ' ~ p.code) | lower }}" data-created="{{ p.created }}" data-instock="{{ 1 if p.in_stock else 0 }}"
-				data-sale="{{ 1 if p.discount else '' }}" data-colors="{{ (p.colors or []) | join('|') }}" data-sizes="{{ (p.sizes or []) | join('|') }}">
+				data-sale="{{ 1 if p.discount else '' }}" data-skus='{{ (p.skus or []) | tojson }}'>
 				<a class="kt-row__img" href="{{ base }}/p/{{ p.code }}" aria-label="{{ p.name }}">
 					{% if p.thumb %}<img src="{{ p.thumb }}" alt="" width="160" height="160" loading="{{ 'eager' if loop.index <= 6 else 'lazy' }}" decoding="async">{% else %}<svg><use href="#i-image"/></svg>{% endif %}
 				</a>

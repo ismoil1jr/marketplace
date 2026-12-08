@@ -21,17 +21,37 @@ ROWS = [
 
 class TestVariantValues(IntegrationTestCase):
 	def test_variant_values_prefers_in_stock(self):
-		self.assertEqual(storefront._variant_values(ROWS, {"T-1": 3, "T-2": 0}), {"T": {"colors": ["Oq"], "sizes": ["M"]}})
+		self.assertEqual(
+			storefront._variant_values(ROWS, {"T-1": 3, "T-2": 0}), {"T": {"colors": ["Oq"], "sizes": ["M"], "skus": [["Oq", "M"]]}}
+		)
 
 	def test_variant_values_all_when_none_in_stock(self):
-		self.assertEqual(storefront._variant_values(ROWS, {}), {"T": {"colors": ["Oq", "Qora"], "sizes": ["M", "L"]}})
+		self.assertEqual(
+			storefront._variant_values(ROWS, {}),
+			{"T": {"colors": ["Oq", "Qora"], "sizes": ["M", "L"], "skus": [["Oq", "M"], ["Qora", "L"]]}},
+		)
+
+	def test_variant_values_keeps_color_size_pairs(self):
+		# Rubashka: Jigarrang faqat XL, XXL faqat Qora — «Jigarrang + XXL» juftligi yo'q
+		rows = [
+			_r("R", "R-1", "Rang", "Jigarrang"), _r("R", "R-1", "O'lcham", "XL"),
+			_r("R", "R-2", "Rang", "Qora"), _r("R", "R-2", "O'lcham", "XXL"),
+			_r("R", "R-3", "Rang", "Jigarrang"), _r("R", "R-3", "O'lcham", "L"),
+			_r("R", "R-4", "Rang", "Oq"),  # o'lchamsiz variant
+		]
+		out = storefront._variant_values(rows, {"R-1": 5, "R-2": 2, "R-3": 0, "R-4": 1})["R"]
+		self.assertEqual(out["skus"], [["Jigarrang", "XL"], ["Qora", "XXL"], ["Oq", ""]])
+		self.assertNotIn(["Jigarrang", "XXL"], out["skus"])
 
 	def test_variant_values_dedup_and_apostrophe(self):
 		rows = [
 			_r("T", "T-1", "Rang", "Ko‘k"), _r("T", "T-1", "O'lcham", "42.5"),
 			_r("T", "T-2", "Rang", "Ko‘k"), _r("T", "T-2", "O'lcham", "43"),
 		]
-		self.assertEqual(storefront._variant_values(rows, {"T-1": 1, "T-2": 1}), {"T": {"colors": ["Ko‘k"], "sizes": ["42.5", "43"]}})
+		self.assertEqual(
+			storefront._variant_values(rows, {"T-1": 1, "T-2": 1}),
+			{"T": {"colors": ["Ko‘k"], "sizes": ["42.5", "43"], "skus": [["Ko‘k", "42.5"], ["Ko‘k", "43"]]}},
+		)
 
 
 class TestCatalogFacets(IntegrationTestCase):
@@ -88,6 +108,7 @@ class TestCatalogIntegration(IntegrationTestCase):
 			self.assertTrue(any(p["colors"] or p["sizes"] for p in variant_cards))
 			shown = {c["value"] for c in catalog["facets"]["colors"]}
 			for p in catalog["items"]:
+				self.assertIsInstance(p["skus"], list)
 				self.assertIsInstance(p["colors"], list)
 				self.assertIsInstance(p["sizes"], list)
 				if shown:
