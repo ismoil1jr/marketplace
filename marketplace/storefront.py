@@ -164,7 +164,7 @@ def _build_catalog(shop):
 		order_by="creation desc",
 	)
 	if not items:
-		return {"items": [], "groups": []}
+		return {"items": [], "groups": [], "facets": {}}
 
 	codes = [i.name for i in items]
 	prices = _get_prices(codes)
@@ -173,6 +173,7 @@ def _build_catalog(shop):
 	stock.update(_get_variant_stock([i.name for i in items if i.has_variants], shop.warehouse))
 	thumbs = _get_thumbnails(codes)
 	gallery = _get_gallery(codes)
+	options = _get_variant_values([i.name for i in items if i.has_variants], shop.warehouse)
 	from marketplace import sharh
 
 	ratings = sharh.reytinglar(shop.name)
@@ -204,6 +205,9 @@ def _build_catalog(shop):
 				"created": str(i.creation),
 				"is_new": False,
 				"spec": i.spec_line,
+				# Katalog filtri: sotuvda bor rang/o'lchamlar (storefront._variant_values)
+				"colors": options.get(i.name, {}).get("colors", []),
+				"sizes": options.get(i.name, {}).get("sizes", []),
 				# Kartadagi ★ — faqat chop etilgan sharhlardan; sharhsiz tovarda 0.0 / 0
 				"rating": ratings.get(i.name, (0.0, 0))[0],
 				"reviews": ratings.get(i.name, (0.0, 0))[1],
@@ -217,7 +221,38 @@ def _build_catalog(shop):
 			r["is_new"] = True
 
 	groups, tree = _category_tree(shop, result)
-	return {"items": result, "groups": groups, "tree": tree}
+	return {"items": result, "groups": groups, "tree": tree, "facets": _shop_facets(shop, result)}
+
+
+def _get_variant_values(templates, warehouse):
+	if not templates:
+		return {}
+	variants = frappe.get_all("Item", filters={"variant_of": ["in", templates], "disabled": 0}, fields=["name", "variant_of"])
+	if not variants:
+		return {}
+	parent_of = {v.name: v.variant_of for v in variants}
+	rows = frappe.get_all(
+		"Item Variant Attribute",
+		filters={"parent": ["in", list(parent_of)], "parenttype": "Item"},
+		fields=["parent", "attribute", "attribute_value"],
+	)
+	for r in rows:
+		r["variant_of"] = parent_of[r.parent]
+	return _variant_values(rows, _get_stock(list(parent_of), warehouse))
+
+
+def _shop_facets(shop, items):
+	"""Ranglar tartibi va hex — tovar sahifasidagidek (get_variant_options): do'konning o'z Rang/O'lcham ro'yxatidan."""
+	from marketplace.seller_desk import shop_sizes
+	from marketplace.setup import COLOR_ATTR, SIZE_ATTR
+
+	if not any(p.get("colors") or p.get("sizes") for p in items):
+		return _catalog_facets(items, [], {}, {})
+	color_order = frappe.get_all("Item Attribute Value", filters={"parent": COLOR_ATTR}, pluck="attribute_value", order_by="idx asc")
+	sizes = shop_sizes(shop.name) or frappe.get_all(
+		"Item Attribute Value", filters={"parent": SIZE_ATTR}, pluck="attribute_value", order_by="idx asc"
+	)
+	return _catalog_facets(items, color_order, shop_hexes(shop.name), {v: i for i, v in enumerate(sizes)})
 
 
 def _category_tree(shop, items):
@@ -540,6 +575,47 @@ def _get_variant_stock(templates, warehouse):
 	for v in variants:
 		out[v.variant_of] = out.get(v.variant_of, 0) + max(stock.get(v.name, 0), 0)
 	return out
+
+
+def _variant_values(rows, stock):
+	"""Katalog filtri uchun: {shablon: {"colors": [..], "sizes": [..]}}. Sotuvda bor variantlardan; hech biri
+	sotuvda bo'lmasa — barcha faol variantlardan («Tugagan» tovar ham rang bo'yicha topilsin)."""
+	from marketplace.setup import COLOR_ATTR, SIZE_ATTR
+
+	key = {COLOR_ATTR: "colors", SIZE_ATTR: "sizes"}
+	every, live = {}, {}
+	for r in rows:
+		field = key.get(r["attribute"])
+		if not field or not r["attribute_value"]:
+			continue
+		targets = [every]
+		if flt(stock.get(r["parent"])) > 0:
+			targets.append(live)
+		for out in targets:
+			values = out.setdefault(r["variant_of"], {"colors": [], "sizes": []})[field]
+			if r["attribute_value"] not in values:
+				values.append(r["attribute_value"])
+	return {t: live.get(t) or v for t, v in every.items()}
+
+
+def _catalog_facets(items, color_order, hexes, size_rank):
+	"""Do'kon bo'yicha filtrlar: narx chegarasi va faqat 2+ xil holati bor filtrlar (bittasi bo'lsa — ma'nosiz)."""
+	prices = [p["price"] for p in items if p.get("price")]
+	colors = {c for p in items for c in p.get("colors") or []}
+	sizes = {s for p in items for s in p.get("sizes") or []}
+	rank = {c: i for i, c in enumerate(color_order)}
+	both = lambda flags: len(set(flags)) > 1  # noqa: E731
+	return {
+		"price_min": min(prices) if prices else 0,
+		"price_max": max(prices) if prices else 0,
+		"colors": [
+			{"value": c, "hex": hexes.get(c) or "#ccc"}
+			for c in sorted(colors, key=lambda c: (c not in rank, rank.get(c, 0), c))
+		] if len(colors) > 1 else [],
+		"sizes": sorted(sizes, key=lambda s: _size_key(s, size_rank)) if len(sizes) > 1 else [],
+		"sale": both(bool(p.get("discount")) for p in items),
+		"stock": both(bool(p.get("in_stock")) for p in items),
+	}
 
 
 def _wholesale(item, retail):
