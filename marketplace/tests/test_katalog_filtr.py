@@ -91,6 +91,25 @@ class TestCatalogFacets(IntegrationTestCase):
 		self.assertEqual((f["price_min"], f["price_max"]), (0, 0))
 
 
+class TestSearchText(IntegrationTestCase):
+	"""Qidiruv tavsif bo'yicha ham: kartaga tavsifning toza so'zlari (HTML'siz, takrorsiz) yoziladi."""
+
+	def test_strips_html_entities_and_repeats(self):
+		self.assertEqual(
+			storefront._search_text("<p>Zo‘r <b>Ruchka</b> va ruchka&nbsp;bilan</p><p>ruchka</p>"), "zo‘r ruchka va bilan"
+		)
+
+	def test_empty(self):
+		self.assertEqual(storefront._search_text(None), "")
+		self.assertEqual(storefront._search_text("<p><br></p>"), "")
+
+	def test_long_text_capped_on_word(self):
+		text = storefront._search_text(" ".join(f"soz{n}" for n in range(1000)))
+		self.assertLessEqual(len(text), storefront.SEARCH_TEXT_MAX)
+		self.assertTrue(text.split()[-1].startswith("soz"))
+		self.assertRegex(text.split()[-1], r"^soz\d+$")
+
+
 class TestCatalogIntegration(IntegrationTestCase):
 	def test_catalog_has_facets_and_variant_colors(self):
 		shops = frappe.get_all(
@@ -111,6 +130,7 @@ class TestCatalogIntegration(IntegrationTestCase):
 				self.assertIsInstance(p["skus"], list)
 				self.assertIsInstance(p["colors"], list)
 				self.assertIsInstance(p["sizes"], list)
+				self.assertIsInstance(p["search"], str)
 				if shown:
 					self.assertTrue(set(p["colors"]) <= shown, (p["code"], p["colors"], shown))
 		finally:

@@ -14,6 +14,7 @@ from marketplace.marketplace.doctype.rang.rang import color_names, shop_hexes
 from marketplace.permissions import group_title
 
 CACHE_TTL = 300  # 5 daqiqa; tovar/narx o'zgarsa darhol tozalanadi
+SEARCH_TEXT_MAX = 1500  # kartadagi tavsif so'zlari (qidiruv uchun) — sahifa og'irlashmasin
 # Karusel slaydi havolasi: faqat http(s) yoki saytning o'z yo'li (/s/...) — javascript: va shunga o'xshashlar o'tmaydi
 BANNER_URL_RE = re.compile(r"^(https?://\S+|/[^/\s]\S*|/)$")
 
@@ -159,7 +160,7 @@ def _build_catalog(shop):
 		fields=[
 			"name", "item_name", "item_group", "image", "old_price", "is_stock_item", "creation",
 			"spec_line", "wholesale_price", "wholesale_min_qty", "has_variants", "mp_tez_kunda",
-			"variant_price", "standard_rate",
+			"variant_price", "standard_rate", "description",
 		],
 		order_by="creation desc",
 	)
@@ -205,6 +206,8 @@ def _build_catalog(shop):
 				"created": str(i.creation),
 				"is_new": False,
 				"spec": i.spec_line,
+				# Qidiruv tavsif bo'yicha ham: «ruchka» nomda bo'lmasa ham tavsifdan topiladi
+				"search": _search_text(i.description),
 				# Katalog filtri: sotuvda bor rang/o'lchamlar (storefront._variant_values)
 				"colors": options.get(i.name, {}).get("colors", []),
 				"sizes": options.get(i.name, {}).get("sizes", []),
@@ -578,6 +581,23 @@ def _get_variant_stock(templates, warehouse):
 	return out
 
 
+def _search_text(html):
+	"""Tavsifdan qidiruv uchun so'zlar: HTML'siz, kichik harf, takrorsiz, SEARCH_TEXT_MAX gacha (so'z o'rtasida kesilmaydi).
+	Kirill/lotin va ' / ‘ farqini brauzer o'zi tekislaydi (storefront.js searchKey)."""
+	import html as html_lib
+
+	# Teg o'rniga bo'sh joy: «bilan</p><p>ruchka» bitta so'z bo'lib qolmasin
+	text = html_lib.unescape(re.sub(r"<[^>]*>", " ", html or "")).lower()
+	words = list(dict.fromkeys(text.split()))
+	out, size = [], 0
+	for w in words:
+		if size + len(w) + bool(out) > SEARCH_TEXT_MAX:
+			break
+		out.append(w)
+		size += len(w) + (len(out) > 1)
+	return " ".join(out)
+
+
 def _variant_values(rows, stock):
 	"""Katalog filtri uchun: {shablon: {"colors": [..], "sizes": [..], "skus": [[rang, o'lcham], ..]}}.
 	skus — har variantning juftligi: «Jigarrang + XXL» tanlansa, aynan shu variant bor tovar chiqadi (rang va o'lcham
@@ -720,7 +740,7 @@ def _build_auto_cart(shop):
 
 def _cache_key(shop_name):
 	# Tuzilma o'zgarsa versiyani oshiring: eski kesh avtomatik e'tiborsiz qoladi
-	return f"marketplace:catalog:v7:{shop_name}"
+	return f"marketplace:catalog:v8:{shop_name}"
 
 
 def _selling_price_list():

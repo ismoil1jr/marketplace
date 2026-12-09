@@ -416,6 +416,15 @@
 	}
 
 	// ---------- Katalog: kategoriya, qidiruv, narx, saralash ----------
+	// Qidiruv kaliti: kichik harf, kirill → lotin, ' ‘ ’ ʻ olib tashlanadi — «кўйлак», «ko'ylak», «ko‘ylak» bir xil
+	const CYR = { а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ё: "yo", ж: "j", з: "z", и: "i", й: "y", к: "k", л: "l", м: "m",
+		н: "n", о: "o", п: "p", р: "r", с: "s", т: "t", у: "u", ф: "f", х: "x", ц: "s", ч: "ch", ш: "sh", щ: "sh", ъ: "", ы: "i",
+		ь: "", э: "e", ю: "yu", я: "ya", ў: "o", қ: "q", ғ: "g", ҳ: "h" };
+	const searchKey = (s) => String(s || "").toLowerCase().replace(/[\u0400-\u04ff]/g, (ch) => CYR[ch] ?? ch)
+		.replace(/['‘’ʻʼ`´]/g, "").replace(/\s+/g, " ").trim();
+	// Hamma so'z bo'lsin (tartibi muhim emas): «ruchka elektronik» — «TT Elektronik ruchka»
+	const hasWords = (hay, key) => !key || key.split(" ").every((w) => hay.includes(w));
+
 	function initCatalog() {
 		const grid = $("[data-grid]");
 		if (!grid) return;
@@ -428,6 +437,8 @@
 			skus.get(card).some(([c, z]) => (!state.colors.size || state.colors.has(c)) && (!state.sizes.size || state.sizes.has(z)));
 		// Birinchi apply() dan oldin (havoladagi ?kategoriya= darhol chegarani o'zgartiradi)
 		const price = initPriceRange(() => apply());
+		// Qidiruv: nom + tavsif so'zlari (data-text)
+		const hay = new Map(cards.map((c) => [c, searchKey(`${c.dataset.name || ""} ${c.dataset.text || ""}`)]));
 
 		function matchesGroup(card) {
 			switch (state.group) {
@@ -443,9 +454,10 @@
 		function apply() {
 			let shown = 0;
 			// Avval narxdan boshqa hamma filtr; narx chegarasi shu natijadan (Uzum kabi), keyin narx
+			const qKey = searchKey(state.q);
 			const base = cards.filter((card) =>
 				matchesGroup(card) &&
-				(!state.q || card.dataset.name.includes(state.q)) &&
+				hasWords(hay.get(card), qKey) &&
 				(!state.instock || card.dataset.instock === "1") &&
 				(!state.sale || !!card.dataset.sale) &&
 				variantOk(card));
@@ -591,13 +603,13 @@
 			suggestFor = null;
 		}
 		function openSuggest(input) {
-			const typed = input.value.trim(), q = typed.toLowerCase();
+			const typed = input.value.trim(), q = searchKey(typed);
 			if (q.length < 2) return closeSuggest();
 			const hits = new Map(); // kategoriya → { n, byName }
-			for (const [g, n] of catCount) if (g.toLowerCase().includes(q)) hits.set(g, { n, byName: true });
+			for (const [g, n] of catCount) if (hasWords(searchKey(g), q)) hits.set(g, { n, byName: true });
 			for (const card of cards) {
 				const g = card.dataset.group;
-				if (!g || !card.dataset.name.includes(q) || hits.get(g)?.byName) continue;
+				if (!g || !hasWords(hay.get(card), q) || hits.get(g)?.byName) continue;
 				const hit = hits.get(g) || { n: 0, byName: false };
 				hit.n++;
 				hits.set(g, hit);

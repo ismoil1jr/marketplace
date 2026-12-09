@@ -1,7 +1,8 @@
 {% macro product_card(p, base, loop_index) %}{% autoescape true %}
 <article class="sf-card{% if p.coming_soon %} is-soon{% endif %}" data-code="{{ p.code }}" data-group="{{ p.group }}" data-groups="{{ p.groups or p.group }}" data-price="{{ p.price }}"
 	data-name="{{ p.name | lower }}" data-created="{{ p.created }}" data-instock="{{ 1 if p.in_stock else 0 }}"
-	data-sale="{{ 1 if p.discount else '' }}" data-skus='{{ (p.skus or []) | tojson }}'>
+	data-sale="{{ 1 if p.discount else '' }}" data-skus='{{ (p.skus or []) | tojson }}'
+	data-text="{{ p.search or '' }}">
 	<a class="sf-card__media" href="{{ base }}/p/{{ p.code }}" aria-label="{{ p.name }}">
 		{% if p.thumb %}
 		<img src="{{ p.thumb }}" alt="{{ p.name }}" width="480" height="600"
@@ -160,7 +161,7 @@
 <article class="sf-card st-card{% if p.coming_soon %} is-soon{% endif %}" data-code="{{ p.code }}" data-group="{{ p.group }}" data-groups="{{ p.groups or p.group }}" data-price="{{ p.price }}"
 	data-name="{{ p.name | lower }}" data-created="{{ p.created }}"
 	data-new="{{ 1 if p.is_new else '' }}" data-sale="{{ 1 if p.discount else '' }}" data-instock="{{ 1 if p.in_stock else 0 }}"
-	data-skus='{{ (p.skus or []) | tojson }}'>
+	data-skus='{{ (p.skus or []) | tojson }}' data-text="{{ p.search or '' }}">
 	<div class="st-card__media">
 		<div class="st-slides" data-slides>
 			{% for img in (p.images or [p.thumb]) %}

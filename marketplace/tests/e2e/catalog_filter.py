@@ -143,6 +143,29 @@ with sync_playwright() as p:
     pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
     assert not pg.locator(".sf-suggest").is_visible()
     ctx.close()
+    # Qidiruv tavsif bo'yicha ham («Made in China» — faqat Kurtka tavsifida), kirill va ' / ‘ farqi yo'q
+    ctx, pg = page(1440, 900, f"/s/{VITRINA}")
+    box = pg.locator(".sf-search--top input[data-search]")
+
+    def search(q):
+        box.fill(q); pg.wait_for_timeout(400)
+        return [c["code"] for c in shown(pg)]
+
+    def suggested():
+        return pg.locator(".sf-suggest [data-suggest-group]").all_inner_texts()
+
+    codes = search("china")
+    assert f"{VITRINA}-kurtka" in codes and f"{VITRINA}-iphone-17-pro-max" not in codes, codes
+    group = pg.evaluate(f"document.querySelector('[data-code=\"{VITRINA}-kurtka\"]').dataset.group")
+    assert any(f"— {group}" in t for t in suggested()), (group, suggested())
+    assert f"{VITRINA}-soon" in search("brain"), shown(pg)
+    assert f"{VITRINA}-kurtka" in search("КУРТКА"), shown(pg)
+    for q in ("ko'ylak", "кўйлак"):
+        search(q)
+        assert any("Ko‘ylaklar" in t for t in suggested()), (q, suggested())
+    assert "q=%D0%BA" in pg.url or "q=кўйлак" in pg.url, pg.url  # havolada mijoz yozgani qoladi
+    assert search("") and not pg.locator(".sf-suggest").is_visible()
+    ctx.close()
     # Vitrina, telefon: oyna; ochiq holda kompyuter kengligiga o'tsa qulf qolmaydi
     for w in (390, 360):
         ctx, pg = page(w, 844, f"/s/{VITRINA}")
