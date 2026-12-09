@@ -18,7 +18,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, get_url
 
-PAYME_URL = {False: "https://checkout.paycom.uz", True: "https://checkout.test.paycom.uz"}
+PAYME_URL = {False: "https://checkout.paycom.uz", True: "https://test.paycom.uz"}
 CLICK_URL = "https://my.click.uz/services/pay"
 
 

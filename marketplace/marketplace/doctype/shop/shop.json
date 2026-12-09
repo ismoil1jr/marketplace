@@ -419,7 +419,7 @@
   {
    "fieldname": "payme_test_mode",
    "fieldtype": "Check",
-   "label": "Test rejimi (checkout.test.paycom.uz, TEST kalit bilan)",
+   "label": "Test rejimi (test.paycom.uz, TEST kalit bilan)",
    "default": "0",
    "permlevel": 2
   },
